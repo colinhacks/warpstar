@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  DAY_MS,
+  fetchRepoData,
+  GitHubError,
+  historyFromWeeks,
+  lastPageFromLink,
+  parseRepoInput,
+  type HistoryWeek,
+} from "./github";
+
+const SUNDAY = Date.UTC(2026, 10, 1) / 1000; // Sun, Nov 1, 2026
+const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
+
+describe("parseRepoInput", () => {
+  it.each([
+    ["colinhacks/zod", "colinhacks/zod"],
+    ["  vercel/next.js ", "vercel/next.js"],
+    ["https://github.com/oven-sh/bun", "oven-sh/bun"],
+    ["github.com/denoland/deno/tree/main/cli", "denoland/deno"],
+    ["https://github.com/react/react.git", "react/react"],
+    ["git@github.com:react/react", null],
+    ["just-a-name", null],
+    ["a/b/c", null],
+  ])("%s → %s", (input, expected) => {
+    expect(parseRepoInput(input)).toBe(expected);
+  });
+});
+
+describe("lastPageFromLink", () => {
+  it("reads the last page", () => {
+    const link =
+      '<https://api.github.com/repositories/1/stargazers/history?page=2>; rel="next", <https://api.github.com/repositories/1/stargazers/history?page=17>; rel="last"';
+    expect(lastPageFromLink(link)).toBe(17);
+  });
+
+  it("is 1 without a header", () => {
+    expect(lastPageFromLink(null)).toBe(1);
+  });
+});
+
+describe("historyFromWeeks", () => {
+  it("lays weeks out as days from the first star through today", () => {
+    const weeks: HistoryWeek[] = [
+      { week: SUNDAY + 7 * 86400, total: 3, days: [0, 2, 0, 1, 0, 0, 0] },
+      { week: SUNDAY, total: 5, days: [0, 0, 0, 4, 1, 0, 0] },
+    ];
+    const history = historyFromWeeks(weeks, day("2026-11-12"));
+    expect(history.start).toBe(day("2026-11-04"));
+    expect(history.daily).toEqual([4, 1, 0, 0, 0, 2, 0, 1, 0]);
+  });
+
+  it("is empty for a repo with no stars", () => {
+    const weeks = [{ week: SUNDAY, total: 0, days: [0, 0, 0, 0, 0, 0, 0] }];
+    expect(historyFromWeeks(weeks, day("2026-11-03"))).toEqual({
+      start: day("2026-11-03"),
+      daily: [],
+    });
+  });
+});
+
+const response = (
+  body: unknown,
+  init: { status?: number; headers?: Record<string, string> } = {},
+) =>
+  new Response(JSON.stringify(body), {
+    status: init.status ?? 200,
+    headers: { "content-type": "application/json", ...init.headers },
+  });
+
+const repoBody = {
+  full_name: "Owner/Repo",
+  description: "A repo",
+  stargazers_count: 6,
+  html_url: "https://github.com/Owner/Repo",
+  created_at: "2026-10-01T00:00:00Z",
+  owner: { avatar_url: "https://avatars.githubusercontent.com/u/1?v=4" },
+};
+
+const limits = (remaining: number) => ({
+  "x-ratelimit-limit": "60",
+  "x-ratelimit-remaining": String(remaining),
+  "x-ratelimit-reset": "1800000000",
+});
+
+describe("fetchRepoData", () => {
+  it("fetches every page and builds the history", async () => {
+    const pages: Record<string, HistoryWeek[]> = {
+      "1": [{ week: SUNDAY + 7 * 86400, total: 2, days: [1, 1, 0, 0, 0, 0, 0] }],
+      "2": [{ week: SUNDAY, total: 4, days: [0, 0, 3, 0, 0, 0, 1] }],
+    };
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const u = new URL(String(url));
+      if (u.pathname === "/repos/owner/repo") {
+        return response(repoBody, { headers: limits(59) });
+      }
+      const page = u.searchParams.get("page")!;
+      return response(pages[page], {
+        headers: {
+          ...limits(58),
+          ...(page === "1"
+            ? {
+                link: '<https://api.github.com/x?page=2>; rel="next", <https://api.github.com/x?page=2>; rel="last"',
+              }
+            : {}),
+        },
+      });
+    });
+    const onProgress = vi.fn();
+    const data = await fetchRepoData("owner/repo", {
+      fetch: fetch as typeof globalThis.fetch,
+      now: Date.UTC(2026, 10, 10),
+      onProgress,
+    });
+    expect(data.meta.fullName).toBe("Owner/Repo");
+    expect(data.history.start).toBe(day("2026-11-03"));
+    expect(data.history.daily).toEqual([3, 0, 0, 0, 1, 1, 1, 0]);
+    expect(onProgress).toHaveBeenLastCalledWith(2, 2);
+  });
+
+  it("stops before paging when the rate limit can't cover the remaining pages", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) =>
+      new URL(String(url)).pathname === "/repos/owner/repo"
+        ? response(repoBody, { headers: limits(2) })
+        : response([], {
+            headers: { ...limits(1), link: '<https://api.github.com/x?page=9>; rel="last"' },
+          }),
+    );
+    await expect(
+      fetchRepoData("owner/repo", { fetch: fetch as typeof globalThis.fetch }),
+    ).rejects.toMatchObject({ kind: "rate_limited", resetAt: 1_800_000_000_000 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [404, { message: "Not Found" }, {}, "not_found"],
+    [401, { message: "Bad credentials" }, {}, "bad_token"],
+    [403, { message: "API rate limit exceeded" }, limits(0), "rate_limited"],
+    [500, { message: "Server Error" }, {}, "failed"],
+  ])("maps HTTP %i to %s", async (status, body, headers, kind) => {
+    const fetch = vi.fn(async () => response(body, { status, headers }));
+    const error = await fetchRepoData("owner/repo", {
+      fetch: fetch as typeof globalThis.fetch,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GitHubError);
+    expect((error as GitHubError).kind).toBe(kind);
+  });
+
+  it("rejects a name that isn't owner/repo without a request", async () => {
+    const fetch = vi.fn();
+    await expect(fetchRepoData("nope", { fetch })).rejects.toMatchObject({ kind: "invalid" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
