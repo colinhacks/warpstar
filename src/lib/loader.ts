@@ -17,10 +17,13 @@ const readCache = (name: string): RepoData | null => {
   }
 };
 
-const writeCache = (data: RepoData) => {
-  const key = CACHE_PREFIX + data.meta.fullName.toLowerCase();
+/** Stores under the name asked for and the canonical one, which differ for a renamed repo. */
+const writeCache = (name: string, data: RepoData) => {
+  const json = JSON.stringify(data);
   try {
-    localStorage.setItem(key, JSON.stringify(data));
+    for (const key of new Set([name.toLowerCase(), data.meta.fullName.toLowerCase()])) {
+      localStorage.setItem(CACHE_PREFIX + key, json);
+    }
   } catch {
     // Storage is full or blocked: drop the older entries and carry on uncached.
     for (const stale of Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX))) {
@@ -57,7 +60,7 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
     });
     if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
       const data = (await response.json()) as RepoData;
-      writeCache(data);
+      writeCache(name, data);
       return data;
     }
     // Private repos are only visible with the visitor's own token, so only trust a 404 without one.
@@ -80,6 +83,6 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
     onProgress: options.onProgress,
     onRateLimit: options.onRateLimit,
   });
-  writeCache(data);
+  writeCache(name, data);
   return data;
 };

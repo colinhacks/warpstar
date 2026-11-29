@@ -305,7 +305,8 @@ export function App() {
   );
 
   const chartDomain = useMemo((): [number, number] => {
-    if (!showForecast || to < extent[1]) {
+    // Presets that reach today stretch to show the forecast. A dragged range stays as dragged.
+    if (!showForecast || !("preset" in view.range) || to < extent[1]) {
       return [from, to];
     }
     if (view.align === "date") {
@@ -313,7 +314,7 @@ export function App() {
     }
     const ends = ready.map((e) => lastDay(e.data.history) - e.data.history.start + FORECAST_AHEAD);
     return [from, Math.max(to, ...ends)];
-  }, [showForecast, from, to, extent, view.align, today, ready]);
+  }, [showForecast, view.range, from, to, extent, view.align, today, ready]);
 
   const rows: StatsRow[] = series.map((s) => {
     const offset = view.align === "age" ? s.history.start : 0;
@@ -406,11 +407,12 @@ export function App() {
                 <p className="flex-1 text-ink-2">
                   {badToken
                     ? "GitHub rejected the saved token."
-                    : `GitHub's rate limit for this browser is used up${
-                        rateLimited?.status === "error" && rateLimited.error.resetAt
-                          ? ` until ${formatTime(rateLimited.error.resetAt)}`
+                    : rateLimited?.status === "error" &&
+                      `${rateLimited.error.message}${
+                        rateLimited.error.resetAt
+                          ? ` It resets at ${formatTime(rateLimited.error.resetAt)}.`
                           : ""
-                      }. A token raises it to 5,000 requests an hour.`}
+                      } A token raises the limit to 5,000 requests an hour.`}
                 </p>
                 <Button onClick={() => setTokenOpen(true)}>
                   {badToken ? "Replace token" : "Add token"}
@@ -640,7 +642,8 @@ export function App() {
           setRateLimit(nextRateLimit);
           setTokenOpen(false);
           for (const entry of entries) {
-            if (entry.status === "error" && entry.error.kind !== "not_found") {
+            // A 404 without a token can be a private repo, so retry those too.
+            if (entry.status === "error" && entry.error.kind !== "invalid") {
               retry(entry.key);
             }
           }

@@ -22,6 +22,9 @@ describe("parseRepoInput", () => {
     ["git@github.com:react/react", null],
     ["just-a-name", null],
     ["a/b/c", null],
+    ["torvalds/..", null],
+    ["owner/.", null],
+    ["owner/.github", "owner/.github"],
   ])("%s → %s", (input, expected) => {
     expect(parseRepoInput(input)).toBe(expected);
   });
@@ -50,12 +53,17 @@ describe("historyFromWeeks", () => {
     expect(history.daily).toEqual([4, 1, 0, 0, 0, 2, 0, 1, 0]);
   });
 
-  it("is empty for a repo with no stars", () => {
+  it("is a single zero day for a repo with no stars", () => {
     const weeks = [{ week: SUNDAY, total: 0, days: [0, 0, 0, 0, 0, 0, 0] }];
     expect(historyFromWeeks(weeks, day("2026-11-03"))).toEqual({
       start: day("2026-11-03"),
-      daily: [],
+      daily: [0],
     });
+  });
+
+  it("counts a week once when it arrives on two pages", () => {
+    const week = { week: SUNDAY, total: 3, days: [0, 3, 0, 0, 0, 0, 0] };
+    expect(historyFromWeeks([week, { ...week }], day("2026-11-02")).daily).toEqual([3]);
   });
 });
 

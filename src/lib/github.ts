@@ -70,7 +70,8 @@ export interface FetchRepoOptions {
   onRateLimit?: (rateLimit: RateLimit) => void;
 }
 
-const REPO_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+// GitHub never allows "." or ".." as a repo name, and fetch would resolve them as path segments.
+const REPO_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
 
 export const isValidRepoName = (name: string) => REPO_NAME.test(name);
 
@@ -101,22 +102,25 @@ export const lastPageFromLink = (link: string | null): number => {
 };
 
 export const historyFromWeeks = (weeks: HistoryWeek[], today: number): StarHistory => {
+  // A week that starts while pages are being fetched shifts every later page by one, so the same
+  // week can arrive twice. Keep one copy of each.
+  const unique = new Map(weeks.map((w) => [w.week, w.days]));
   const counts = new Map<number, number>();
   let first = Infinity;
   let last = today;
-  for (const { week, days } of weeks) {
+  for (const [week, days] of unique) {
     const sunday = dayOf(week * 1000);
     days.forEach((count, i) => {
       if (count > 0) {
         const day = sunday + i;
-        counts.set(day, (counts.get(day) ?? 0) + count);
+        counts.set(day, count);
         first = Math.min(first, day);
         last = Math.max(last, day);
       }
     });
   }
   if (first === Infinity) {
-    return { start: today, daily: [] };
+    return { start: today, daily: [0] };
   }
   const daily = new Array<number>(last - first + 1).fill(0);
   for (const [day, count] of counts) {
@@ -142,10 +146,16 @@ const mapLimit = async <T, R>(
 ): Promise<R[]> => {
   const results = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && !failed) {
       const index = next++;
-      results[index] = await run(items[index] as T);
+      try {
+        results[index] = await run(items[index] as T);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

@@ -18,6 +18,7 @@ import {
   bucketize,
   cumulative,
   lastDay,
+  logTicks,
   type Forecast,
   type Interval,
 } from "../lib/history";
@@ -226,9 +227,8 @@ function StarChartImpl({
     }
     if (metric === "total" && scale === "log") {
       // A tight range: niced log domains snap to whole decades and squash the lines.
-      const y = scaleLog().domain([Math.max(1, lo / 1.2), Math.max(10, hi * 1.15)]);
-      const ticks = y.ticks(6).filter((t) => /^[125]$/.test(String(t).replace(/0+$/, "")));
-      return { y, ticks: ticks.length > 7 ? ticks.filter((t) => /^1/.test(String(t))) : ticks };
+      const domain = [Math.max(1, lo / 1.2), Math.max(10, hi * 1.15)] as const;
+      return { y: scaleLog().domain(domain), ticks: logTicks(domain[0], domain[1]) };
     }
     const floor = metric === "total" && zoomed ? lo : 0;
     const y = scaleLinear()
@@ -450,7 +450,8 @@ function StarChartImpl({
       .sort((a, b) => b.value - a.value);
     const [b0, b1] = metric === "total" ? [hoverX, hoverX] : bucketAt(hoverX, interval, align);
     const px = metric === "total" ? x(hoverX) : x((b0 + b1) / 2);
-    return { rows, px, label: hoverLabel(hoverX, interval, align, metric) };
+    const band = metric === "total" ? null : { x: x(b0), width: x(b1) - x(b0) };
+    return { rows, px, band, label: hoverLabel(hoverX, interval, align, metric) };
   }, [hoverX, prepared, metric, x, interval, align, innerW]);
 
   const tooltipWidth = 220;
@@ -514,7 +515,7 @@ function StarChartImpl({
                 key={t.x}
                 x={t.px}
                 y={innerH + 20}
-                textAnchor="middle"
+                textAnchor={t.px > innerW - 24 ? "end" : t.px < 24 ? "start" : "middle"}
                 className="tabular"
                 style={{ fill: "var(--ink-3)", fontSize: 11 }}
               >
@@ -545,6 +546,15 @@ function StarChartImpl({
             )}
             {hover && (
               <g pointerEvents="none">
+                {hover.band && (
+                  <rect
+                    x={hover.band.x}
+                    width={hover.band.width}
+                    height={innerH}
+                    style={{ fill: "var(--ink)" }}
+                    opacity={0.05}
+                  />
+                )}
                 <line
                   x1={hover.px}
                   x2={hover.px}

@@ -61,19 +61,31 @@ export const useRepos = (initial: string[], { token, onRateLimit }: Options) => 
         token: options.current.token,
         signal: controller.signal,
         onRateLimit: (rateLimit) => options.current.onRateLimit(rateLimit),
-        onProgress: (done, total) =>
-          update(key, (e) =>
-            e.status === "loading" && total > 1 ? { ...e, progress: done / total } : e,
-          ),
+        onProgress: (done, total) => {
+          if (inflight.current.get(key) === controller && total > 1) {
+            update(key, (e) => (e.status === "loading" ? { ...e, progress: done / total } : e));
+          }
+        },
       })
         .then((data) => {
-          update(key, (e) => ({
-            key: e.key,
-            slot: e.slot,
-            name: data.meta.fullName,
-            status: "ready",
-            data,
-          }));
+          // Rekey by the canonical name, so a renamed repo (facebook/react is now react/react)
+          // can't be added twice. If it's already on the chart under that name, drop this copy.
+          const canonical = data.meta.fullName.toLowerCase();
+          setEntries((current) =>
+            current.some((e) => e.key === canonical && e.key !== key)
+              ? current.filter((e) => e.key !== key)
+              : current.map((e) =>
+                  e.key === key
+                    ? {
+                        key: canonical,
+                        slot: e.slot,
+                        name: data.meta.fullName,
+                        status: "ready",
+                        data,
+                      }
+                    : e,
+                ),
+          );
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) {
