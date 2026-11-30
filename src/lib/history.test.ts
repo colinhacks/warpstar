@@ -75,7 +75,7 @@ describe("statsFor", () => {
 
 describe("forecast", () => {
   it("extends a steady rate", () => {
-    const steady = { start: 0, daily: new Array(100).fill(10) };
+    const steady = { start: 0, daily: Array.from({ length: 100 }, () => 10) };
     const result = forecast(steady, 30, 90)!;
     expect(result.slope).toBeCloseTo(10);
     expect(result.from).toEqual({ day: 99, value: 1000 });

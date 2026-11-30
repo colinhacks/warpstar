@@ -1,0 +1,3 @@
+# Minutes: nothing younger than 7 days gets installed.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true

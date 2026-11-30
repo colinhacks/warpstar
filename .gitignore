@@ -1,10 +1,5 @@
 node_modules
 dist
-coverage
-.DS_Store
 .env*
-!.env.example
 .vercel
-test-results
-playwright-report
-blob-report
+.DS_Store

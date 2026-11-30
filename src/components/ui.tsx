@@ -191,7 +191,7 @@ export function Menu({ trigger, items, align = "end" }: MenuProps) {
         >
           {items.map((item, i) => (
             <button
-              key={item.label}
+              key={`${item.label} ${item.hint}`}
               ref={(node) => {
                 itemRefs.current[i] = node;
               }}

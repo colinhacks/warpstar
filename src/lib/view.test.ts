@@ -30,13 +30,6 @@ describe("view URLs", () => {
     expect(parseView("?align=age&range=0..365").range).toEqual({ from: 0, to: 365 });
   });
 
-  it("reads StarTrack's preload links", () => {
-    expect(parseView("", "#/preload?r=seladb,pickledb-rs&r=colinhacks,zod").repos).toEqual([
-      "seladb/pickledb-rs",
-      "colinhacks/zod",
-    ]);
-  });
-
   it("drops invalid and duplicate repos and bad values", () => {
     const view = parseView("?repos=a/b,A/B,nope,https://github.com/c/d&metric=bogus&range=zzz");
     expect(view.repos).toEqual(["a/b", "c/d"]);

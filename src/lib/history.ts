@@ -1,4 +1,3 @@
-import { utcMonth, utcSunday } from "d3-time";
 import { DAY_MS, type StarHistory } from "./github";
 
 export type Interval = "day" | "week" | "month";
@@ -6,7 +5,7 @@ export type Interval = "day" | "week" | "month";
 export const lastDay = (history: StarHistory) => history.start + history.daily.length - 1;
 
 export const cumulative = (daily: number[]) => {
-  const totals = new Array<number>(daily.length);
+  const totals = Array.from<number>({ length: daily.length });
   let sum = 0;
   for (let i = 0; i < daily.length; i++) {
     sum += daily[i] ?? 0;
@@ -31,16 +30,20 @@ const calendarBucketStart = (day: number, interval: Interval) => {
   if (interval === "day") {
     return day;
   }
-  const floor = interval === "week" ? utcSunday.floor : utcMonth.floor;
-  return Math.round(floor(new Date(day * DAY_MS)).getTime() / DAY_MS);
+  const date = new Date(day * DAY_MS);
+  return interval === "week"
+    ? day - date.getUTCDay()
+    : Date.UTC(date.getUTCFullYear(), date.getUTCMonth()) / DAY_MS;
 };
 
 const calendarBucketEnd = (start: number, interval: Interval) => {
   if (interval === "day") {
     return start + 1;
   }
-  const next = interval === "week" ? utcSunday.offset : utcMonth.offset;
-  return Math.round(next(new Date(start * DAY_MS), 1).getTime() / DAY_MS);
+  const date = new Date(start * DAY_MS);
+  return interval === "week"
+    ? start + 7
+    : Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1) / DAY_MS;
 };
 
 /** The bucket that contains `x`, as [start, end), in the same units as `x`. */
@@ -110,7 +113,7 @@ export const logTicks = (lo: number, hi: number): number[] => {
     }
   }
   if (ticks.length > 7) {
-    return ticks.filter((t) => /^1/.test(String(t)));
+    return ticks.filter((t) => String(t).startsWith("1"));
   }
   if (ticks.length >= 3) {
     return ticks;

@@ -23,6 +23,8 @@ export async function GET(request: Request) {
       baseUrl: process.env.GITHUB_API_BASE_URL,
       token: process.env.GITHUB_TOKEN,
       userAgent: "kirby-star-history",
+      // Responses are cached and public, so a token that can read private repos must not publish one.
+      publicOnly: true,
       concurrency: 8,
     });
     return json(data, 200, "max-age=3600, stale-while-revalidate=86400");

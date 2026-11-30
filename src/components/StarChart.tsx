@@ -1,7 +1,5 @@
 import { scaleLinear, scaleLog, scaleUtc } from "d3-scale";
 import { area, curveMonotoneX, line } from "d3-shape";
-import { utcFormat } from "d3-time-format";
-import { utcDay, utcMonth, utcYear } from "d3-time";
 import {
   memo,
   useCallback,
@@ -90,15 +88,15 @@ const pointAt = (points: Point[], x: number) => {
   return point && point.x === x ? point : null;
 };
 
-const formatYear = utcFormat("%Y");
-const formatMonth = utcFormat("%b");
-const formatMonthDay = utcFormat("%b %-d");
+const tickFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+const yearTick = tickFormat({ year: "numeric" });
+const monthTick = tickFormat({ month: "short" });
+const dayTick = tickFormat({ month: "short", day: "numeric" });
 
 /** Years on January 1, month names on the 1st, and "Mar 4" on any other day. */
 const dateTick = (date: Date) =>
-  utcYear(date) < date
-    ? (utcMonth(date) < date ? formatMonthDay : formatMonth)(date)
-    : formatYear(date);
+  (date.getUTCDate() > 1 ? dayTick : date.getUTCMonth() > 0 ? monthTick : yearTick).format(date);
 
 /** Ticks for days since the first star: days, then months, then years. */
 const ageTicks = (from: number, to: number, count: number) => {
@@ -253,13 +251,15 @@ function StarChartImpl({
     const time = scaleUtc().domain([new Date(x0 * DAY_MS), new Date(x1 * DAY_MS)]);
     return time
       .ticks(count)
-      .filter((d) => utcDay.floor(d).getTime() === d.getTime())
+      .filter((d) => d.getTime() % DAY_MS === 0)
       .map((d) => {
         const day = Math.round(d.getTime() / DAY_MS);
         return { x: day, label: dateTick(d), px: x(day) };
       });
   }, [align, x0, x1, x, innerW]);
 
+  // Room for the end dots, which straddle the right edge unless the lines run past it.
+  const clipRight = prepared.every((s) => (s.points.at(-1)?.x ?? 0) <= x1) ? 7 : 1;
   const today = Math.max(...series.map((s) => lastDay(s.history)));
 
   // The static layer: everything except the hover readout, so pointer moves don't rebuild paths.
@@ -486,7 +486,12 @@ function StarChartImpl({
         >
           <defs>
             <clipPath id="kirby-plot-clip">
-              <rect x={-1} y={-MARGIN.top} width={innerW + 2} height={innerH + MARGIN.top + 1} />
+              <rect
+                x={-1}
+                y={-MARGIN.top}
+                width={innerW + 1 + clipRight}
+                height={innerH + MARGIN.top + 1}
+              />
             </clipPath>
           </defs>
           <g transform={`translate(${left},${MARGIN.top})`}>

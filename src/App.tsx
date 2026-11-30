@@ -147,7 +147,7 @@ function Header({
           <span className="hidden sm:inline">{hasToken ? "Token added" : "Add token"}</span>
         </Button>
         <IconButton
-          className="-ml-1"
+          className="-mr-2 -ml-1"
           label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           onClick={toggleTheme}
         >
@@ -229,7 +229,7 @@ function Card({ children, className }: { children: React.ReactNode; className?: 
 }
 
 export function App() {
-  const initial = useMemo(() => parseView(window.location.search, window.location.hash), []);
+  const initial = useMemo(() => parseView(window.location.search), []);
   const [view, setView] = useState<View>(initial);
   const [token, setTokenState] = useState(getToken);
   const [rateLimit, setRateLimit] = useState<RateLimit | null>(null);
@@ -249,7 +249,7 @@ export function App() {
   useEffect(() => {
     const search = formatView({ ...view, repos: entries.map((e) => e.name) });
     const url = `${window.location.pathname}${search}`;
-    if (url !== `${window.location.pathname}${window.location.search}` || window.location.hash) {
+    if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", url);
     }
   }, [view, entries]);

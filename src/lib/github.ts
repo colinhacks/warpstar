@@ -64,6 +64,8 @@ export interface FetchRepoOptions {
   signal?: AbortSignal;
   userAgent?: string;
   concurrency?: number;
+  /** Treat a private repo as missing, whatever the token can see. */
+  publicOnly?: boolean;
   now?: number;
   fetch?: typeof fetch;
   onProgress?: (done: number, total: number) => void;
@@ -122,7 +124,7 @@ export const historyFromWeeks = (weeks: HistoryWeek[], today: number): StarHisto
   if (first === Infinity) {
     return { start: today, daily: [0] };
   }
-  const daily = new Array<number>(last - first + 1).fill(0);
+  const daily = Array.from({ length: last - first + 1 }, () => 0);
   for (const [day, count] of counts) {
     daily[day - first] = count;
   }
@@ -144,7 +146,7 @@ const mapLimit = async <T, R>(
   limit: number,
   run: (item: T) => Promise<R>,
 ): Promise<R[]> => {
-  const results = new Array<R>(items.length);
+  const results = Array.from<R>({ length: items.length });
   let next = 0;
   let failed = false;
   const worker = async () => {
@@ -218,6 +220,7 @@ export const createClient = (options: FetchRepoOptions = {}) => {
 };
 
 interface RepoResponse {
+  private: boolean;
   full_name: string;
   description: string | null;
   stargazers_count: number;
@@ -242,6 +245,10 @@ export const fetchRepoData = async (
     request<RepoResponse>(`/repos/${name}`),
     request<HistoryWeek[]>(historyPath(1)),
   ]);
+
+  if (options.publicOnly && repo.data.private !== false) {
+    throw new GitHubError("not_found", "Repository not found.");
+  }
 
   const pageCount = lastPageFromLink(firstPage.headers.get("link"));
   const remainingPages = Array.from({ length: pageCount - 1 }, (_, i) => i + 2);

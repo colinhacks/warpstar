@@ -15,6 +15,7 @@ describe("GET /api/repo", () => {
       url.pathname.endsWith("/history")
         ? Response.json([{ week: 1793491200, total: 1, days: [0, 1, 0, 0, 0, 0, 0] }])
         : Response.json({
+            private: false,
             full_name: "colinhacks/zod",
             description: null,
             stargazers_count: 1,
@@ -57,6 +58,25 @@ describe("GET /api/repo", () => {
     const limited = await GET(new Request("http://localhost/api/repo?name=a/b"));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it.each([true, undefined])("answers 404 for a repo whose private flag is %s", async (flag) => {
+    stubGitHub((url) =>
+      url.pathname.endsWith("/history")
+        ? Response.json([{ week: 1793491200, total: 1, days: [0, 1, 0, 0, 0, 0, 0] }])
+        : Response.json({
+            private: flag,
+            full_name: "acme/secret",
+            description: "Not for the public",
+            stargazers_count: 1,
+            html_url: "https://github.com/acme/secret",
+            created_at: "2026-01-01T00:00:00Z",
+            owner: { avatar_url: "https://avatars.githubusercontent.com/u/1?v=4" },
+          }),
+    );
+    const response = await GET(new Request("http://localhost/api/repo?name=acme/secret"));
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("acme/secret");
   });
 
   it("rejects a bad name", async () => {

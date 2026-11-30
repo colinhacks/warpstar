@@ -72,19 +72,10 @@ const formatRange = (range: Range, align: View["align"]) => {
 const oneOf = <T extends string>(value: string | null, options: readonly T[], fallback: T): T =>
   value !== null && (options as readonly string[]).includes(value) ? (value as T) : fallback;
 
-/**
- * Reads the view from the query string. Also reads StarTrack's `#/preload?r=owner,repo` links.
- */
-export const parseView = (search: string, hash = ""): View => {
+/** Reads the view from the query string. */
+export const parseView = (search: string): View => {
   const params = new URLSearchParams(search);
   const repos = (params.get("repos") ?? "").split(",");
-
-  const legacy = hash.match(/^#\/preload\?(.*)$/);
-  if (legacy?.[1]) {
-    for (const value of new URLSearchParams(legacy[1]).getAll("r")) {
-      repos.push(value.replace(",", "/"));
-    }
-  }
 
   const seen = new Set<string>();
   const unique: string[] = [];
