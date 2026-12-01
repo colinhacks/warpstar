@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     const session = JSON.stringify({ ...tokens, ...user }).replaceAll("<", "\\u003c");
     return page(
       200,
-      `<script>localStorage.setItem("kirby:session", JSON.stringify(${session}));location.replace(${JSON.stringify(returnTo).replaceAll("<", "\\u003c")});</script>`,
+      `<script>try{localStorage.setItem("kirby:session",JSON.stringify(${session}))}catch(e){}location.replace(${JSON.stringify(returnTo).replaceAll("<", "\\u003c")});</script>`,
       CLEAR,
     );
   } catch (error) {

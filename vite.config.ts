@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -8,8 +9,15 @@ const api: Plugin = {
   configureServer(server) {
     server.middlewares.use("/api", async (req, res, next) => {
       const url = new URL(req.originalUrl ?? "/", `http://${req.headers.host}`);
+      // Like Vercel: one function per file, and none for helpers starting with "_".
+      const file = `${url.pathname}.ts`;
+      if (/\/_|\.test\.ts$/.test(file) || !existsSync(`${server.config.root}${file}`)) {
+        res.statusCode = 404;
+        res.end("Not found");
+        return;
+      }
       try {
-        const route = await server.ssrLoadModule(`${url.pathname}.ts`);
+        const route = await server.ssrLoadModule(file);
         const handler = route[req.method ?? "GET"];
         if (typeof handler !== "function") {
           return next();

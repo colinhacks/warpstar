@@ -84,6 +84,17 @@ interface TokenResponse {
   error_description?: string;
 }
 
+/** GitHub's OAuth error, such as `bad_refresh_token`, or "failed" when it didn't answer with one. */
+export class OAuthError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "OAuthError";
+    this.code = code;
+  }
+}
+
 /** Exchanges an authorization code or a refresh token at GitHub's OAuth endpoint. */
 export const exchange = async (
   params: Record<string, string>,
@@ -101,7 +112,10 @@ export const exchange = async (
   });
   const body = (await response.json().catch(() => ({}))) as TokenResponse;
   if (!body.access_token) {
-    throw new Error(body.error_description ?? "GitHub didn't return a token.");
+    throw new OAuthError(
+      body.error ?? "failed",
+      body.error_description ?? "GitHub didn't return a token.",
+    );
   }
   return {
     token: body.access_token,
@@ -144,8 +158,17 @@ export const revoke = async (token: string, fetcher: typeof fetch = fetch) => {
   });
 };
 
-/** A path on this site to come back to, never another origin. */
-export const safeReturn = (value: string | null) =>
-  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")
-    ? value
-    : "/";
+const SELF = "https://kirby.invalid";
+
+/**
+ * A path on this site to come back to, never another origin. Browsers drop tabs and newlines from
+ * a URL and read "\\" as "/", so "/\t/evil.com" means "//evil.com": resolve the value the way a
+ * browser would and keep it only if it stays here.
+ */
+export const safeReturn = (value: string | null) => {
+  if (!value?.startsWith("/") || [...value].some((ch) => ch <= " " || ch === "\\")) {
+    return "/";
+  }
+  const url = new URL(value, SELF);
+  return url.origin === SELF ? `${url.pathname}${url.search}${url.hash}` : "/";
+};

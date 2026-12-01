@@ -167,6 +167,7 @@ export function App() {
   const initial = useMemo(() => parseView(window.location.search), []);
   const [view, setView] = useState<View>(initial);
   const [copied, setCopied] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const session = useSyncExternalStore(subscribe, getSession);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -252,10 +253,22 @@ export function App() {
   const loading = entries.some((e) => e.status === "loading");
   const data: RepoData[] = ready.map((e) => e.data);
 
-  const copyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyLink = () =>
+    navigator.clipboard.writeText(window.location.href).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => {},
+    );
+
+  const saveImage = () => {
+    if (svgRef.current) {
+      downloadPng(svgRef.current, `${fileStem(data)}.png`).catch(() => {
+        setImageFailed(true);
+        setTimeout(() => setImageFailed(false), 2000);
+      });
+    }
   };
 
   return (
@@ -335,12 +348,8 @@ export function App() {
                 <p className="mr-auto hidden text-sm text-ink-3 sm:block">
                   Drag to zoom. Double-click to reset.
                 </p>
-                <Button
-                  onClick={() =>
-                    svgRef.current && downloadPng(svgRef.current, `${fileStem(data)}.png`)
-                  }
-                >
-                  Image
+                <Button onClick={saveImage} className="min-w-[76px]">
+                  {imageFailed ? "Failed" : "Image"}
                 </Button>
                 <Button onClick={() => downloadCsv(data)}>CSV</Button>
                 <Button onClick={copyLink} className="min-w-[76px]">

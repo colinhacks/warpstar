@@ -33,7 +33,12 @@ const STYLE_PROPS = ["fill", "stroke", "opacity"];
 let fontData: Promise<string> | null = null;
 const embeddedFont = () =>
   (fontData ??= fetch("/fonts/xkcd-script.woff")
-    .then((response) => response.blob())
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`The chart font answered ${response.status}.`);
+      }
+      return response.blob();
+    })
     .then(
       (blob) =>
         new Promise<string>((resolve, reject) => {
@@ -42,7 +47,12 @@ const embeddedFont = () =>
           reader.onerror = () => reject(reader.error);
           reader.readAsDataURL(blob);
         }),
-    ));
+    )
+    .catch((error: unknown) => {
+      // Let the next click try again.
+      fontData = null;
+      throw error;
+    }));
 
 /**
  * Rasterizes the chart at 2x. An SVG drawn as an image can't reach the page's styles or fonts, so

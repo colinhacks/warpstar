@@ -37,6 +37,20 @@ const write = (session: Session | null) => {
   listeners.forEach((listener) => listener());
 };
 
+let works: boolean | undefined;
+const storageWorks = () => {
+  if (works === undefined) {
+    try {
+      localStorage.setItem(`${KEY}:probe`, "1");
+      localStorage.removeItem(`${KEY}:probe`);
+      works = true;
+    } catch {
+      works = false;
+    }
+  }
+  return works;
+};
+
 export const getSession = () => (current === undefined ? (current = read()) : current);
 
 export const subscribe = (listener: () => void) => {
@@ -73,6 +87,9 @@ export const signOut = () => {
 
 let refreshing: Promise<string | null> | null = null;
 
+const unexpired = (session: Session) =>
+  session.expiresAt === null || session.expiresAt > Date.now() ? session.token : null;
+
 /** The visitor's token, refreshed first when it's within five minutes of expiring. */
 export const getToken = async (): Promise<string | null> => {
   const session = getSession();
@@ -89,8 +106,20 @@ export const getToken = async (): Promise<string | null> => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken: session.refreshToken }),
       });
+      // While this ran, the visitor may have signed out, or another tab refreshed first and spent
+      // the refresh token. Either way, what's stored now wins.
+      const latest = storageWorks() ? read() : current;
+      if (latest?.token !== session.token) {
+        current = latest;
+        listeners.forEach((listener) => listener());
+        return latest ? unexpired(latest) : null;
+      }
+      if (response.status === 401) {
+        write(null);
+        return null;
+      }
       if (!response.ok) {
-        throw new Error("expired");
+        return unexpired(session);
       }
       const tokens = (await response.json()) as Pick<
         Session,
@@ -99,8 +128,8 @@ export const getToken = async (): Promise<string | null> => {
       write({ ...session, ...tokens });
       return tokens.token;
     } catch {
-      write(null);
-      return null;
+      // Offline, or Kirby didn't answer: keep the sign-in and try again on the next load.
+      return unexpired(session);
     } finally {
       refreshing = null;
     }

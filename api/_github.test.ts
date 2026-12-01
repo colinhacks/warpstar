@@ -46,8 +46,19 @@ describe("installationToken", () => {
 });
 
 describe("safeReturn", () => {
+  // Browsers drop tabs and newlines from URLs and read "\\" as "/", so any of these after the
+  // first slash would turn the path into another origin.
+  const sneaky = [...Array.from({ length: 0x21 }, (_, code) => String.fromCharCode(code)), "\\"];
+  it.each(sneaky.map((ch) => [JSON.stringify(ch), `/${ch}/evil.example`]))(
+    "refuses a path with %s after its slash",
+    (_, value) => {
+      expect(safeReturn(value)).toBe("/");
+    },
+  );
+
   it.each([
     ["/?repos=colinhacks/zod", "/?repos=colinhacks/zod"],
+    ["/?repos=a/b%20c#x", "/?repos=a/b%20c#x"],
     ["//evil.example", "/"],
     ["/\\evil.example", "/"],
     ["https://evil.example", "/"],
