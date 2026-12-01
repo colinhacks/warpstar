@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GitHubError, type RateLimit, type RepoData } from "../lib/github";
+import { GitHubError, type RepoData } from "../lib/github";
 import { loadRepo } from "../lib/loader";
 import { MAX_REPOS } from "../lib/view";
 
@@ -28,12 +28,11 @@ const freeSlot = (entries: RepoEntry[]) => {
 };
 
 interface Options {
-  token: string | null;
-  onRateLimit: (rateLimit: RateLimit) => void;
+  getToken: () => Promise<string | null>;
 }
 
 /** The repos on the chart, each loading, loaded or failed. Colors follow the repo, not its index. */
-export const useRepos = (initial: string[], { token, onRateLimit }: Options) => {
+export const useRepos = (initial: string[], { getToken }: Options) => {
   const [entries, setEntries] = useState<RepoEntry[]>(() =>
     initial.map((name, slot) => ({
       key: name.toLowerCase(),
@@ -44,9 +43,9 @@ export const useRepos = (initial: string[], { token, onRateLimit }: Options) => 
     })),
   );
   const inflight = useRef(new Map<string, AbortController>());
-  const options = useRef({ token, onRateLimit });
+  const options = useRef({ getToken });
   useEffect(() => {
-    options.current = { token, onRateLimit };
+    options.current = { getToken };
   });
 
   const update = useCallback((key: string, next: (entry: RepoEntry) => RepoEntry) => {
@@ -58,9 +57,8 @@ export const useRepos = (initial: string[], { token, onRateLimit }: Options) => 
       const controller = new AbortController();
       inflight.current.set(key, controller);
       loadRepo(name, {
-        token: options.current.token,
+        getToken: () => options.current.getToken(),
         signal: controller.signal,
-        onRateLimit: (rateLimit) => options.current.onRateLimit(rateLimit),
         onProgress: (done, total) => {
           if (inflight.current.get(key) === controller && total > 1) {
             update(key, (e) => (e.status === "loading" ? { ...e, progress: done / total } : e));

@@ -1,15 +1,12 @@
 # Kirby
 
-Star history for any GitHub repo: [kirby-stars.vercel.app](https://kirby-stars.vercel.app)
+Daily star history for any GitHub repo: [kirby-stars.vercel.app](https://kirby-stars.vercel.app)
 
 ```
 /?repos=colinhacks/zod,vercel/next.js   # up to eight
-&metric=new                             # total | new
-&interval=week                          # day | week | month
 &scale=log                              # linear | log
-&align=age                              # date | age (since first star)
-&range=1y                               # 1m | 3m | 6m | 1y | all | 2025-01-01..2025-06-30
-&forecast=1
+&align=age                              # line every repo up at its first star
+&range=2025-01-01..2025-06-30           # a zoom; with align=age, days since the first star
 ```
 
 Counts come from GitHub's [star history API](https://docs.github.com/rest/activity/starring#get-repository-star-history), which leaves out removed stars.
@@ -24,6 +21,15 @@ pnpm lint
 pnpm build
 ```
 
-Set `GITHUB_TOKEN` on the server to raise its limit from 60 to 5,000 requests an hour. A fine-grained token with no permissions is enough.
+Sign-in and the server's own rate limit come from a GitHub App with no permissions. Set its credentials on the server:
 
-Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.
+```sh
+GITHUB_APP_ID=
+GITHUB_APP_PRIVATE_KEY=   # the app's .pem
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+```
+
+Each origin that offers sign-in needs `<origin>/api/auth/callback` in the app's callback URLs.
+
+The chart font is [xkcd Script](https://github.com/ipython/xkcd-font), under CC BY-NC 3.0. Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.

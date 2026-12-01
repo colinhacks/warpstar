@@ -1,90 +1,69 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@font-face {
+  font-family: "xkcd Script";
+  src: url("/fonts/xkcd-script.woff") format("woff");
+  font-display: swap;
+}
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-page: var(--page);
-  --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
-  --color-grid: var(--grid);
-  --color-axis: var(--axis);
-  --color-star: #f5b301;
 }
 
 :root {
-  color-scheme: light;
-  --page: #f7f7f8;
-  --surface: #ffffff;
+  color-scheme: light dark;
+  --page: #ffffff;
   --raised: #f4f4f5;
-  --line: rgb(9 9 11 / 0.08);
-  --line-strong: rgb(9 9 11 / 0.14);
-  --ink: #18181b;
+  --line: rgb(0 0 0 / 0.08);
+  --line-strong: rgb(0 0 0 / 0.18);
+  --ink: #000000;
   --ink-2: #52525b;
   --ink-3: #8b8b94;
-  --grid: #ececee;
-  --axis: #c9c9ce;
+  --danger: #c93c22;
 
-  /* Categorical series slots, in the validated order. */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
+  /* chart.xkcd's palette, with its yellow deepened to read on white. */
+  --series-1: #dd4528;
+  --series-2: #28a3dd;
+  --series-3: #e0b30b;
+  --series-4: #ed84b5;
+  --series-5: #4ab74e;
+  --series-6: #9179c0;
+  --series-7: #8e6d5a;
+  --series-8: #f19839;
 }
 
-.dark {
-  color-scheme: dark;
-  --page: #09090b;
-  --surface: #18181b;
-  --raised: #232327;
-  --line: rgb(255 255 255 / 0.08);
-  --line-strong: rgb(255 255 255 / 0.14);
-  --ink: #fafafa;
-  --ink-2: #b4b4bc;
-  --ink-3: #85858f;
-  --grid: #2a2a2f;
-  --axis: #46464d;
-
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
-  --series-8: #eb6263;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111111;
+    --raised: #222222;
+    --line: rgb(255 255 255 / 0.1);
+    --line-strong: rgb(255 255 255 / 0.22);
+    --ink: #f2f2f2;
+    --ink-2: #b4b4bc;
+    --ink-3: #85858f;
+    --danger: #ef6a50;
+    --series-3: #f3db52;
+  }
 }
 
 @layer base {
   html {
     background: var(--page);
     color: var(--ink);
-    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  body {
-    min-height: 100dvh;
-  }
-
-  ::selection {
-    background: color-mix(in oklab, var(--series-1) 25%, transparent);
-  }
-
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--series-1) 70%, transparent);
+    outline: 2px solid var(--series-2);
     outline-offset: 2px;
   }
 

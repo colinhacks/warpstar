@@ -1,101 +1,55 @@
 import { DAY_MS, parseRepoInput } from "./github";
-import type { Interval } from "./history";
-
-export const PRESETS = ["1m", "3m", "6m", "1y", "all"] as const;
-export type Preset = (typeof PRESETS)[number];
-
-export const PRESET_DAYS: Record<Exclude<Preset, "all">, number> = {
-  "1m": 30,
-  "3m": 91,
-  "6m": 182,
-  "1y": 365,
-};
-
-export type Range = { preset: Preset } | { from: number; to: number };
 
 export interface View {
   repos: string[];
-  metric: "total" | "new";
   scale: "linear" | "log";
+  /** "age" lines every repo up at its first star. */
   align: "date" | "age";
-  interval: Interval | "auto";
-  range: Range;
-  forecast: boolean;
+  /** A dragged zoom, in UTC days (by date) or days since the first star (by age). */
+  range: { from: number; to: number } | null;
 }
 
 export const MAX_REPOS = 8;
 
-export const defaultView: View = {
-  repos: [],
-  metric: "total",
-  scale: "linear",
-  align: "date",
-  interval: "auto",
-  range: { preset: "all" },
-  forecast: false,
-};
+export const defaultView: View = { repos: [], scale: "linear", align: "date", range: null };
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
-const parseIsoDay = (value: string) => {
+
+const parseDay = (value: string, align: View["align"]) => {
+  if (align === "age") {
+    return /^\d+$/.test(value) ? Number(value) : null;
+  }
   const ms = Date.parse(`${value}T00:00:00Z`);
   return Number.isNaN(ms) ? null : Math.round(ms / DAY_MS);
 };
 
-const parseRange = (value: string | null, align: View["align"]): Range => {
-  if (!value) {
-    return defaultView.range;
-  }
-  if ((PRESETS as readonly string[]).includes(value)) {
-    return { preset: value as Preset };
-  }
-  const [a, b] = value.split("..");
-  if (a === undefined || b === undefined) {
-    return defaultView.range;
-  }
-  const from = align === "date" ? parseIsoDay(a) : Number.parseInt(a, 10);
-  const to = align === "date" ? parseIsoDay(b) : Number.parseInt(b, 10);
-  if (from === null || to === null || Number.isNaN(from) || Number.isNaN(to) || to <= from) {
-    return defaultView.range;
-  }
-  return { from, to };
+const parseRange = (value: string | null, align: View["align"]): View["range"] => {
+  const [a, b] = value?.split("..") ?? [];
+  const from = a === undefined ? null : parseDay(a, align);
+  const to = b === undefined ? null : parseDay(b, align);
+  return from !== null && to !== null && to > from ? { from, to } : null;
 };
 
-const formatRange = (range: Range, align: View["align"]) => {
-  if ("preset" in range) {
-    return range.preset;
-  }
-  return align === "date"
-    ? `${isoDay(range.from)}..${isoDay(range.to)}`
-    : `${range.from}..${range.to}`;
-};
-
-const oneOf = <T extends string>(value: string | null, options: readonly T[], fallback: T): T =>
-  value !== null && (options as readonly string[]).includes(value) ? (value as T) : fallback;
-
-/** Reads the view from the query string. */
+/** Reads the view from the query string. Unknown or bad values fall back to the defaults. */
 export const parseView = (search: string): View => {
   const params = new URLSearchParams(search);
-  const repos = (params.get("repos") ?? "").split(",");
-
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const repo of repos) {
-    const name = parseRepoInput(repo);
-    if (name && !seen.has(name.toLowerCase()) && unique.length < MAX_REPOS) {
-      seen.add(name.toLowerCase());
-      unique.push(name);
+  const repos: string[] = [];
+  for (const value of (params.get("repos") ?? "").split(",")) {
+    const name = parseRepoInput(value);
+    if (
+      name &&
+      repos.length < MAX_REPOS &&
+      !repos.some((r) => r.toLowerCase() === name.toLowerCase())
+    ) {
+      repos.push(name);
     }
   }
-
-  const align = oneOf(params.get("align"), ["date", "age"], defaultView.align);
+  const align = params.get("align") === "age" ? "age" : "date";
   return {
-    repos: unique,
-    metric: oneOf(params.get("metric"), ["total", "new"], defaultView.metric),
-    scale: oneOf(params.get("scale"), ["linear", "log"], defaultView.scale),
+    repos,
+    scale: params.get("scale") === "log" ? "log" : "linear",
     align,
-    interval: oneOf(params.get("interval"), ["auto", "day", "week", "month"], "auto"),
     range: parseRange(params.get("range"), align),
-    forecast: params.get("forecast") === "1",
   };
 };
 
@@ -106,16 +60,15 @@ export const formatView = (view: View) => {
     // Slashes and commas stay readable; URLSearchParams would escape them.
     parts.push(`repos=${view.repos.map(encodeURIComponent).join(",").replaceAll("%2F", "/")}`);
   }
-  const add = (key: string, value: string, fallback: string) => {
-    if (value !== fallback) {
-      parts.push(`${key}=${encodeURIComponent(value)}`);
-    }
-  };
-  add("metric", view.metric, defaultView.metric);
-  add("scale", view.scale, defaultView.scale);
-  add("align", view.align, defaultView.align);
-  add("interval", view.interval, defaultView.interval);
-  add("range", formatRange(view.range, view.align), "all");
-  add("forecast", view.forecast ? "1" : "0", "0");
+  if (view.scale === "log") {
+    parts.push("scale=log");
+  }
+  if (view.align === "age") {
+    parts.push("align=age");
+  }
+  if (view.range) {
+    const format = view.align === "date" ? isoDay : String;
+    parts.push(`range=${format(view.range.from)}..${format(view.range.to)}`);
+  }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };

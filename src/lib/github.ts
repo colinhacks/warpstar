@@ -282,34 +282,3 @@ export const fetchRepoData = async (
     fetchedAt: now,
   };
 };
-
-export interface SearchResult {
-  fullName: string;
-  description: string | null;
-  stars: number;
-  avatarUrl: string;
-}
-
-/** Repository suggestions for the search box. `owner/partial` searches within that owner. */
-export const searchRepos = async (
-  query: string,
-  options: FetchRepoOptions = {},
-): Promise<SearchResult[]> => {
-  const trimmed = query.trim();
-  const slash = trimmed.indexOf("/");
-  const q =
-    slash === -1
-      ? `${trimmed} in:name`
-      : `${trimmed.slice(slash + 1)} user:${trimmed.slice(0, slash)}`.trim();
-  const sort = slash === -1 ? "" : "&sort=stars";
-  const { request } = createClient(options);
-  const { data } = await request<{
-    items: Array<RepoResponse & { owner: { avatar_url: string } }>;
-  }>(`/search/repositories?q=${encodeURIComponent(q)}&per_page=6${sort}`);
-  return data.items.map((item) => ({
-    fullName: item.full_name,
-    description: item.description,
-    stars: item.stargazers_count,
-    avatarUrl: item.owner.avatar_url,
-  }));
-};

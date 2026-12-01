@@ -1,8 +1,7 @@
-import { fetchRepoData, GitHubError, type RateLimit, type RepoData } from "./github";
+import { fetchRepoData, GitHubError, type RepoData } from "./github";
 
 const CACHE_PREFIX = "kirby:repo:";
 const CACHE_TTL_MS = 60 * 60 * 1000;
-const githubBaseUrl = import.meta.env.VITE_GITHUB_API_BASE_URL as string | undefined;
 
 const readCache = (name: string): RepoData | null => {
   try {
@@ -33,20 +32,14 @@ const writeCache = (name: string, data: RepoData) => {
 };
 
 export interface LoadOptions {
-  token: string | null;
+  getToken: () => Promise<string | null>;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
-  onRateLimit?: (rateLimit: RateLimit) => void;
-}
-
-interface ApiError {
-  error: string;
-  message: string;
 }
 
 /**
  * Loads a repo from the browser cache, then from Kirby's cached `/api/repo`, then straight from
- * GitHub with the visitor's own rate limit (and token, if they added one).
+ * GitHub on the visitor's own rate limit (their sign-in's, if they signed in).
  */
 export const loadRepo = async (name: string, options: LoadOptions): Promise<RepoData> => {
   const cached = readCache(name);
@@ -63,11 +56,14 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
       writeCache(name, data);
       return data;
     }
-    // Private repos are only visible with the visitor's own token, so only trust a 404 without one.
-    if (response.status === 404 && !options.token) {
-      const body = (await response.json().catch(() => null)) as ApiError | null;
+    // Kirby's sign-in reads public repos only, so the function's 404 holds for everyone.
+    if (response.status === 404) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        message?: string;
+      } | null;
       if (body?.error === "not_found") {
-        throw new GitHubError("not_found", body.message);
+        throw new GitHubError("not_found", body.message ?? "Repository not found.");
       }
     }
   } catch (error) {
@@ -77,11 +73,10 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
   }
 
   const data = await fetchRepoData(name, {
-    baseUrl: githubBaseUrl,
-    token: options.token,
+    baseUrl: import.meta.env.VITE_GITHUB_API_BASE_URL as string | undefined,
+    token: await options.getToken(),
     signal: options.signal,
     onProgress: options.onProgress,
-    onRateLimit: options.onRateLimit,
   });
   writeCache(name, data);
   return data;

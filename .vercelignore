@@ -1,0 +1,2 @@
+# Tests sit beside the functions they test. Vercel would deploy each one as a function.
+api/**/*.test.ts

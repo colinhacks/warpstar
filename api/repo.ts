@@ -1,4 +1,5 @@
 import { fetchRepoData, GitHubError, isValidRepoName } from "../src/lib/github.js";
+import { installationToken } from "./_github.js";
 
 const json = (body: unknown, status: number, cdnCache?: string) => {
   const headers = new Headers({ "Content-Type": "application/json; charset=utf-8" });
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   try {
     const data = await fetchRepoData(name, {
       baseUrl: process.env.GITHUB_API_BASE_URL,
-      token: process.env.GITHUB_TOKEN,
+      token: (await installationToken()) ?? process.env.GITHUB_TOKEN,
       userAgent: "kirby-star-history",
       // Responses are cached and public, so a token that can read private repos must not publish one.
       publicOnly: true,

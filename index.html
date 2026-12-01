@@ -4,23 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kirby · GitHub star history</title>
-    <meta name="description" content="Chart and compare the star history of any GitHub repo." />
+    <meta name="description" content="Daily star history for any GitHub repo." />
     <meta property="og:title" content="Kirby · GitHub star history" />
-    <meta
-      property="og:description"
-      content="Chart and compare the star history of any GitHub repo."
-    />
+    <meta property="og:description" content="Daily star history for any GitHub repo." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
-    <script>
-      // Set the theme before first paint, so a dark-mode visitor never sees a white flash.
-      try {
-        var stored = localStorage.getItem("kirby:theme");
-        var dark = stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-        if (dark) document.documentElement.classList.add("dark");
-      } catch (e) {}
-    </script>
+    <link rel="preload" href="/fonts/xkcd-script.woff" as="font" type="font/woff" crossorigin />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <div id="root"></div>

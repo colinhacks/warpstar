@@ -2,19 +2,40 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-/** Serves the Vercel function in `vite dev`. */
+/** Serves the Vercel functions in `api/` during `vite dev`, one file per path, as Vercel does. */
 const api: Plugin = {
   name: "kirby-api",
   configureServer(server) {
-    server.middlewares.use("/api/repo", async (req, res, next) => {
+    server.middlewares.use("/api", async (req, res, next) => {
+      const url = new URL(req.originalUrl ?? "/", `http://${req.headers.host}`);
       try {
-        const { GET } = await server.ssrLoadModule("/api/repo.ts");
-        const url = new URL(req.originalUrl ?? "/", "http://localhost");
-        const response: Response = await GET(new Request(url));
-        res.writeHead(response.status, Object.fromEntries(response.headers));
-        res.end(await response.text());
+        const route = await server.ssrLoadModule(`${url.pathname}.ts`);
+        const handler = route[req.method ?? "GET"];
+        if (typeof handler !== "function") {
+          return next();
+        }
+        const chunks: Buffer[] = [];
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          for await (const chunk of req) {
+            chunks.push(chunk as Buffer);
+          }
+        }
+        const response: Response = await handler(
+          new Request(url, {
+            method: req.method,
+            headers: req.headers as Record<string, string>,
+            body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+          }),
+        );
+        if (!res.destroyed) {
+          res.writeHead(response.status, Object.fromEntries(response.headers));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        }
       } catch (error) {
-        next(error);
+        // The browser cancelled the request (a removed repo, or React's double mount in dev).
+        if (!req.destroyed) {
+          next(error);
+        }
       }
     });
   },

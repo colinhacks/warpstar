@@ -30,20 +30,20 @@ describe("loadRepo", () => {
   it("caches a renamed repo under both names", async () => {
     const fetch = vi.fn(async () => Response.json(data));
     vi.stubGlobal("fetch", fetch);
-    await loadRepo("facebook/react", { token: null });
-    expect(await loadRepo("facebook/react", { token: null })).toEqual(data);
-    expect(await loadRepo("react/react", { token: null })).toEqual(data);
+    await loadRepo("facebook/react", { getToken: async () => null });
+    expect(await loadRepo("facebook/react", { getToken: async () => null })).toEqual(data);
+    expect(await loadRepo("react/react", { getToken: async () => null })).toEqual(data);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("trusts the cached function's 404 without a token", async () => {
+  it("trusts the cached function's 404", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
         Response.json({ error: "not_found", message: "Repository not found." }, { status: 404 }),
       ),
     );
-    await expect(loadRepo("nobody/nothing", { token: null })).rejects.toMatchObject({
+    await expect(loadRepo("nobody/nothing", { getToken: async () => null })).rejects.toMatchObject({
       kind: "not_found",
     });
   });
@@ -66,7 +66,7 @@ describe("loadRepo", () => {
           });
     });
     vi.stubGlobal("fetch", fetch);
-    const result = await loadRepo("react/react", { token: null });
+    const result = await loadRepo("react/react", { getToken: async () => null });
     expect(result.meta.fullName).toBe("react/react");
     expect(fetch.mock.calls.map(([u]) => String(u))).toContain(
       "https://api.github.com/repos/react/react",
