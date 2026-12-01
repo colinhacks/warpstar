@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { RepoChips } from "./components/RepoChips";
+import { RepoLine } from "./components/RepoLine";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { Button, cx, GitHubMark, Logo } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
 import { formatTime } from "./lib/format";
-import { parseRepoInput, type RepoData } from "./lib/github";
+import { type RepoData } from "./lib/github";
 import { lastDay } from "./lib/history";
 import { getSession, getToken, signIn, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
@@ -44,96 +44,41 @@ function Header() {
   );
 }
 
-function RepoInput({
-  onAdd,
-  disabled,
-}: {
-  onAdd: (names: string[]) => string | null;
-  disabled: boolean;
-}) {
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const submit = () => {
-    const parts = value.split(/[\s,]+/).filter(Boolean);
-    if (parts.length === 0) {
-      return;
-    }
-    const bad = parts.find((part) => !parseRepoInput(part));
-    if (bad) {
-      setError(`“${bad}” isn't a repo. Enter owner/repo or a GitHub link.`);
-      return;
-    }
-    const problem = onAdd(parts.map((part) => parseRepoInput(part) as string));
-    setError(problem);
-    if (!problem) {
-      setValue("");
-    }
-  };
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <div className="flex">
-        <input
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setError(null);
-          }}
-          disabled={disabled}
-          placeholder={
-            disabled ? `The chart holds ${MAX_REPOS} repos` : "owner/repo or a GitHub link"
-          }
-          aria-label="Repository"
-          aria-invalid={error !== null}
-          autoFocus
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="h-11 min-w-0 flex-1 rounded-l-md border border-line-strong bg-page px-3 text-base outline-none placeholder:text-ink-3 focus:border-ink disabled:opacity-60"
-        />
-        <button
-          type="submit"
-          disabled={disabled}
-          className="h-11 shrink-0 cursor-pointer rounded-r-md border border-l-0 border-line-strong px-4 text-base whitespace-nowrap hover:bg-raised disabled:pointer-events-none disabled:opacity-60"
-        >
-          <span className="sm:hidden">View</span>
-          <span className="hidden sm:inline">View star history</span>
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-[var(--danger)]">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function Checkbox({
+/** Two or three choices as words: the chosen one in ink and underlined, the others quiet. */
+function Choice<T extends string>({
   label,
-  checked,
+  value,
+  options,
   onChange,
 }: {
   label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  value: T;
+  options: Array<[T, string]>;
+  onChange: (value: T) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-4 cursor-pointer accent-[var(--ink)]"
-      />
-      {label}
-    </label>
+    <div role="group" aria-label={label} className="flex items-baseline gap-2">
+      {options.map(([option, text], i) => (
+        <span key={option} className="flex items-baseline gap-2">
+          {i > 0 && <span className="text-ink-3">/</span>}
+          <button
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={cx(
+              "cursor-pointer decoration-2 underline-offset-4",
+              value === option ? "text-ink underline" : "text-ink-3 hover:text-ink",
+            )}
+          >
+            {text}
+          </button>
+        </span>
+      ))}
+    </div>
   );
 }
+
+const action = "cursor-pointer text-ink-2 underline-offset-4 hover:text-ink hover:underline";
 
 function RateLimitNotice({
   entry,
@@ -274,12 +219,19 @@ export function App() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[880px] flex-col px-4 sm:px-6">
       <Header />
-      <main className="flex flex-1 flex-col gap-4 pt-6 pb-16 sm:pt-10">
-        <RepoInput onAdd={handleAdd} disabled={entries.length >= MAX_REPOS} />
+      <main className="flex flex-1 flex-col gap-6 pt-8 pb-16 sm:pt-12">
+        <h1 className="sr-only">Kirby: daily GitHub star history</h1>
+        <RepoLine
+          entries={entries}
+          onAdd={handleAdd}
+          onRemove={remove}
+          onRetry={retry}
+          onClear={clear}
+        />
 
         {entries.length === 0 ? (
-          <p className="text-sm text-ink-2">
-            Try{" "}
+          <p className="-mt-2 text-sm text-ink-2">
+            Daily star counts for any public repo. Try{" "}
             {EXAMPLES.map((repos, i) => (
               <span key={repos.join()}>
                 {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
@@ -296,31 +248,7 @@ export function App() {
           </p>
         ) : (
           <>
-            <RepoChips entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
             {rateLimited && <RateLimitNotice entry={rateLimited} signedIn={session !== null} />}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Checkbox
-                label="Log scale"
-                checked={view.scale === "log"}
-                onChange={(on) => setView((v) => ({ ...v, scale: on ? "log" : "linear" }))}
-              />
-              <Checkbox
-                label="Align at first star"
-                checked={view.align === "age"}
-                onChange={(on) =>
-                  setView((v) => ({ ...v, align: on ? "age" : "date", range: null }))
-                }
-              />
-              {view.range && (
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className="ml-auto cursor-pointer text-sm text-ink-2 underline underline-offset-2 hover:text-ink"
-                >
-                  Reset zoom
-                </button>
-              )}
-            </div>
 
             {ready.length > 0 ? (
               <div className={cx("transition-opacity", loading && "opacity-70")}>
@@ -344,17 +272,45 @@ export function App() {
             )}
 
             {ready.length > 0 && (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <p className="mr-auto hidden text-sm text-ink-3 sm:block">
-                  Drag to zoom. Double-click to reset.
-                </p>
-                <Button onClick={saveImage} className="min-w-[76px]">
-                  {imageFailed ? "Failed" : "Image"}
-                </Button>
-                <Button onClick={() => downloadCsv(data)}>CSV</Button>
-                <Button onClick={copyLink} className="min-w-[76px]">
-                  {copied ? "Copied" : "Link"}
-                </Button>
+              <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3 text-sm">
+                <Choice
+                  label="Scale"
+                  value={view.scale}
+                  options={[
+                    ["linear", "Linear"],
+                    ["log", "Log"],
+                  ]}
+                  onChange={(scale) => setView((v) => ({ ...v, scale }))}
+                />
+                <Choice
+                  label="Timeline"
+                  value={view.align}
+                  options={[
+                    ["date", "By date"],
+                    ["age", "Since first star"],
+                  ]}
+                  onChange={(align) =>
+                    setView((v) => (v.align === align ? v : { ...v, align, range: null }))
+                  }
+                />
+                {view.range ? (
+                  <button type="button" onClick={onReset} className={action}>
+                    Reset zoom
+                  </button>
+                ) : (
+                  <p className="hidden text-ink-3 md:block">Drag across the chart to zoom</p>
+                )}
+                <div className="flex items-baseline gap-5 sm:ml-auto">
+                  <button type="button" onClick={saveImage} className={action}>
+                    {imageFailed ? "Couldn't save" : "Save image"}
+                  </button>
+                  <button type="button" onClick={() => downloadCsv(data)} className={action}>
+                    CSV
+                  </button>
+                  <button type="button" onClick={copyLink} className={action}>
+                    {copied ? "Copied" : "Copy link"}
+                  </button>
+                </div>
               </div>
             )}
           </>

@@ -1,5 +1,6 @@
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
+import { XKCD_FONT } from "./lettering";
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
@@ -54,9 +55,12 @@ const embeddedFont = () =>
       throw error;
     }));
 
+const FOOTER = 32;
+
 /**
- * Rasterizes the chart at 2x. An SVG drawn as an image can't reach the page's styles or fonts, so
- * the colors are resolved and the handwriting font travels inside the SVG.
+ * Rasterizes the chart at 2x, with Kirby's address in a footer so a shared image says where it came
+ * from. An SVG drawn as an image can't reach the page's styles or fonts, so the colors are resolved
+ * and the handwriting font travels inside the SVG.
  */
 export const downloadPng = async (svg: SVGSVGElement, filename: string) => {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -79,8 +83,11 @@ export const downloadPng = async (svg: SVGSVGElement, filename: string) => {
   const scale = 2;
   const canvas = document.createElement("canvas");
   canvas.width = width * scale;
-  canvas.height = height * scale;
+  canvas.height = (height + FOOTER) * scale;
   const ctx = canvas.getContext("2d")!;
+  const root = getComputedStyle(document.documentElement);
+  ctx.fillStyle = root.getPropertyValue("--page");
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const url = URL.createObjectURL(
     new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
@@ -88,8 +95,14 @@ export const downloadPng = async (svg: SVGSVGElement, filename: string) => {
   const image = new Image(width, height);
   image.src = url;
   await image.decode();
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, width * scale, height * scale);
   URL.revokeObjectURL(url);
+
+  ctx.scale(scale, scale);
+  ctx.font = `13px ${XKCD_FONT}`;
+  ctx.fillStyle = root.getPropertyValue("--ink-3");
+  ctx.textAlign = "right";
+  ctx.fillText("kirby-stars.vercel.app", width - 16, height + FOOTER / 2 + 4);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (blob) {

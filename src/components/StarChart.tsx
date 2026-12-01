@@ -12,6 +12,8 @@ import {
 import { DAY_MS, type StarHistory } from "../lib/github";
 import { cumulative, logTicks } from "../lib/history";
 import { formatDay, formatFull, formatTicks } from "../lib/format";
+import { shortNames, spreadLabels } from "../lib/labels";
+import { XKCD_FONT } from "../lib/lettering";
 
 export interface ChartSeries {
   id: string;
@@ -37,12 +39,9 @@ interface Point {
   y: number;
 }
 
-export const XKCD_FONT = '"xkcd Script", "Comic Sans MS", cursive';
-const WATERMARK = "kirby-stars.vercel.app";
-
 /** Lettering sizes, a step smaller on a phone. */
-const LARGE = { title: 22, tick: 15, label: 17, legend: 15, row: 22, watermark: 13 };
-const SMALL = { title: 18, tick: 13, label: 15, legend: 13, row: 19, watermark: 11 };
+const LARGE = { tick: 15, label: 17, value: 15 };
+const SMALL = { tick: 13, label: 15, value: 13 };
 
 let canvas: CanvasRenderingContext2D | null = null;
 const textWidth = (text: string, size: number) => {
@@ -148,7 +147,7 @@ function StarChartImpl({
     }
     const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
     observer.observe(node);
-    // Text is measured for the legend, so measure again once the handwriting font has loaded.
+    // Labels are measured to fit them, so measure again once the handwriting font has loaded.
     void document.fonts.load(`15px ${XKCD_FONT}`).then(() => setFontsReady(true));
     return () => observer.disconnect();
   }, []);
@@ -203,11 +202,13 @@ function StarChartImpl({
   }, [prepared, x0, x1, scale, zoomed]);
 
   const yTickText = formatTicks(yAxis.ticks);
+  const names = useMemo(() => shortNames(series.map((s) => s.label)), [series]);
   const margin = {
-    top: 58,
-    right: 20,
-    bottom: 70,
-    left: 34 + Math.max(...yTickText.map((t) => textWidth(t, size.tick))) + 12,
+    top: 16,
+    // Room for each repo's name where its line ends.
+    right: 14 + Math.max(0, ...names.map((n) => textWidth(n, size.label))),
+    bottom: 36,
+    left: 16 + Math.max(...yTickText.map((t) => textWidth(t, size.tick))),
   };
   const innerW = Math.max(0, width - margin.left - margin.right);
   const innerH = Math.max(0, height - margin.top - margin.bottom);
@@ -241,28 +242,48 @@ function StarChartImpl({
       const end = Math.min(s.points.length, firstAtOrAfter(s.points, x1 + 1e-9) + 1);
       let d = "";
       let lastPx = -Infinity;
+      let tip: { x: number; y: number } | null = null;
       for (let i = start; i < end; i++) {
         const p = s.points[i] as Point;
         const px = x(p.x);
+        if (p.x <= x1) {
+          tip = { x: Math.max(0, px), y: yOf(p.y) };
+        }
         if (px - lastPx < 0.5 && i !== end - 1) {
           continue;
         }
         d += `${d ? "L" : "M"}${px.toFixed(1)},${yOf(p.y).toFixed(1)}`;
         lastPx = px;
       }
-      return { id: s.id, color: s.color, d };
+      return { id: s.id, color: s.color, d, tip };
     });
   }, [prepared, x, yOf, x0, x1, innerW]);
 
-  const xLabel = align === "age" ? "Days since the first star" : "Date";
-  // Centered under the axis, unless that would run into the watermark.
-  const xLabelCentered =
-    innerW / 2 + textWidth(xLabel, size.label) / 2 + 16 <=
-    innerW - textWidth(WATERMARK, size.watermark);
-
-  const legendRows = series.map((s) => s.label);
-  const legendW = 30 + Math.max(0, ...legendRows.map((t) => textWidth(t, size.legend))) + 14;
-  const legendH = 14 + legendRows.length * size.row;
+  // Each repo's name at the end of its line. Names that end together at the right edge are
+  // spread apart so they never overlap.
+  const endLabels = useMemo(() => {
+    const edge = paths.flatMap((p, i) => (p.tip && p.tip.x >= innerW - 40 ? [i] : []));
+    const spread = spreadLabels(
+      edge.map((i) => paths[i]!.tip!.y),
+      size.label + 3,
+      0,
+      innerH,
+    );
+    const placed = new Map(edge.map((i, k) => [i, spread[k] as number]));
+    return paths.flatMap((p, i) =>
+      p.tip
+        ? [
+            {
+              id: p.id,
+              color: p.color,
+              name: names[i] ?? "",
+              x: p.tip.x + 8,
+              y: placed.get(i) ?? p.tip.y,
+            },
+          ]
+        : [],
+    );
+  }, [paths, names, innerW, innerH, size]);
 
   const plotX = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -333,23 +354,33 @@ function StarChartImpl({
     return { rows, px: x(hoverX), title };
   }, [hoverX, prepared, x, align, innerW]);
 
-  const tooltip = useMemo(() => {
+  // Each value is written beside its dot, on the side of the line with room for it.
+  const readout = useMemo(() => {
     if (!hover || hover.rows.length === 0) {
       return null;
     }
-    const lines = hover.rows.map(({ s, value }) => `${s.label}: ${formatFull(value)}`);
-    const w =
-      30 +
-      Math.max(
-        textWidth(hover.title, size.legend),
-        ...lines.map((l) => textWidth(l, size.legend)),
-      ) +
-      14;
-    // The title's row, a gap, one row per repo, and the box's padding.
-    const h = 28 + (lines.length + 1) * size.row;
-    const left = hover.px + 16 + w > innerW ? hover.px - 16 - w : hover.px + 16;
-    return { lines, w, h, left: Math.max(-margin.left + 4, left) };
-  }, [hover, innerW, margin.left, size]);
+    const texts = hover.rows.map(({ value }) => formatFull(value));
+    const widest = Math.max(...texts.map((t) => textWidth(t, size.value)));
+    const left = hover.px + 12 + widest > innerW;
+    const ys = spreadLabels(
+      hover.rows.map(({ value }) => yOf(value)),
+      size.value + 4,
+      size.value,
+      innerH - 4,
+    );
+    const date = textWidth(hover.title, size.tick) + 16;
+    return {
+      values: hover.rows.map(({ s }, i) => ({
+        id: s.id,
+        color: s.color,
+        text: texts[i],
+        y: ys[i],
+      })),
+      x: left ? hover.px - 12 : hover.px + 12,
+      anchor: left ? ("end" as const) : ("start" as const),
+      date: { w: date, x: Math.min(innerW - date / 2, Math.max(date / 2, hover.px)) },
+    };
+  }, [hover, innerW, innerH, yOf, size]);
 
   const summary = series
     .map((s) => `${s.label}: ${formatFull(cumulative(s.history.daily).at(-1) ?? 0)} stars`)
@@ -357,6 +388,13 @@ function StarChartImpl({
 
   const ink = { stroke: "var(--ink)" };
   const text = { fill: "var(--ink)" };
+  // A ring of page colour behind lettering that sits on the lines.
+  const halo = {
+    stroke: "var(--page)",
+    strokeWidth: 5,
+    strokeLinejoin: "round" as const,
+    paintOrder: "stroke",
+  };
 
   return (
     <div ref={wrapRef} className="relative select-none" style={{ height: width ? height : 420 }}>
@@ -385,9 +423,6 @@ function StarChartImpl({
             </clipPath>
           </defs>
           <rect width={width} height={height} style={{ fill: "var(--page)" }} />
-          <text x={width / 2} y={30} textAnchor="middle" fontSize={size.title} style={text}>
-            Star History
-          </text>
           <g transform={`translate(${margin.left},${margin.top})`}>
             <g filter={`url(#${filterId})`} fill="none" strokeWidth={3} strokeLinecap="round">
               <path d={`M0,-6V${innerH}H${innerW + 6}`} style={ink} />
@@ -417,32 +452,6 @@ function StarChartImpl({
                 {t.label}
               </text>
             ))}
-            <text
-              transform={`translate(${-margin.left + 18},${innerH / 2}) rotate(-90)`}
-              textAnchor="middle"
-              fontSize={size.label}
-              style={text}
-            >
-              GitHub Stars
-            </text>
-            <text
-              x={xLabelCentered ? innerW / 2 : 0}
-              y={innerH + 54}
-              textAnchor={xLabelCentered ? "middle" : "start"}
-              fontSize={size.label}
-              style={text}
-            >
-              {xLabel}
-            </text>
-            <text
-              x={innerW}
-              y={innerH + 54}
-              textAnchor="end"
-              fontSize={size.watermark}
-              style={{ fill: "var(--ink-3)" }}
-            >
-              {WATERMARK}
-            </text>
             <g clipPath="url(#kirby-plot)">
               <g
                 filter={`url(#${filterId})`}
@@ -456,26 +465,18 @@ function StarChartImpl({
                 ))}
               </g>
             </g>
-            {legendRows.length > 0 && (
-              <g transform="translate(14,10)">
-                <rect
-                  width={legendW}
-                  height={legendH}
-                  rx={4}
-                  strokeWidth={2.5}
-                  filter={`url(#${filterId})`}
-                  style={{ fill: "var(--page)", stroke: "var(--ink)" }}
-                />
-                {series.map((s, i) => (
-                  <g key={s.id} transform={`translate(12,${18 + i * size.row})`}>
-                    <rect x={0} y={-6} width={10} height={10} rx={2} style={{ fill: s.color }} />
-                    <text x={18} dy="0.3em" fontSize={size.legend} style={text}>
-                      {s.label}
-                    </text>
-                  </g>
-                ))}
-              </g>
-            )}
+            {endLabels.map((l) => (
+              <text
+                key={l.id}
+                x={l.x}
+                y={l.y}
+                dy="0.35em"
+                fontSize={size.label}
+                style={{ ...halo, fill: l.color }}
+              >
+                {l.name}
+              </text>
+            ))}
             {brush && (
               <rect
                 x={Math.min(brush.from, brush.to)}
@@ -507,35 +508,34 @@ function StarChartImpl({
                     style={{ fill: s.color, stroke: "var(--page)" }}
                   />
                 ))}
-                {tooltip && (
-                  <g transform={`translate(${tooltip.left},12)`}>
-                    <rect
-                      width={tooltip.w}
-                      height={tooltip.h}
-                      rx={4}
-                      strokeWidth={2.5}
-                      filter={`url(#${filterId})`}
-                      style={{ fill: "var(--page)", stroke: "var(--ink)" }}
-                    />
-                    <text x={12} y={8 + size.row} fontSize={size.legend} style={text}>
-                      {hover.title}
-                    </text>
-                    {hover.rows.map(({ s }, i) => (
-                      <g key={s.id} transform={`translate(12,${12 + size.row * 2 + i * size.row})`}>
-                        <rect
-                          x={0}
-                          y={-6}
-                          width={10}
-                          height={10}
-                          rx={2}
-                          style={{ fill: s.color }}
-                        />
-                        <text x={18} dy="0.3em" fontSize={size.legend} style={text}>
-                          {tooltip.lines[i]}
-                        </text>
-                      </g>
+                {readout && (
+                  <>
+                    {readout.values.map((v) => (
+                      <text
+                        key={v.id}
+                        x={readout.x}
+                        y={v.y}
+                        dy="0.35em"
+                        textAnchor={readout.anchor}
+                        fontSize={size.value}
+                        style={{ ...halo, fill: v.color }}
+                      >
+                        {v.text}
+                      </text>
                     ))}
-                  </g>
+                    <g transform={`translate(${readout.date.x},${innerH + 24})`}>
+                      <rect
+                        x={-readout.date.w / 2}
+                        y={-size.tick}
+                        width={readout.date.w}
+                        height={size.tick + 8}
+                        style={{ fill: "var(--page)" }}
+                      />
+                      <text textAnchor="middle" fontSize={size.tick} style={text}>
+                        {hover.title}
+                      </text>
+                    </g>
+                  </>
                 )}
               </g>
             )}
