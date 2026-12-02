@@ -18,7 +18,7 @@ import { getToken, signOut } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
 
-const EXAMPLES = [["colinhacks/zod"], ["vercel/next.js"], ["denoland/deno", "oven-sh/bun"]];
+const EXAMPLES = ["colinhacks/zod", "vercel/next.js", "oven-sh/bun"];
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
 
@@ -39,15 +39,15 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
         </div>
         <p className="mt-5 text-center text-ink-3">
           Try{" "}
-          {EXAMPLES.map((repos, i) => (
-            <span key={repos.join()}>
+          {EXAMPLES.map((repo, i) => (
+            <span key={repo}>
               {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
               <button
                 type="button"
-                onClick={() => onAdd(repos)}
+                onClick={() => onAdd([repo])}
                 className="cursor-pointer text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
               >
-                {repos.join(" vs. ")}
+                {repo}
               </button>
             </span>
           ))}
