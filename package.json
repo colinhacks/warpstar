@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "d3-scale": "4.0.3",
+    "kybersql": "file:vendor/kybersql-0.1.0.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

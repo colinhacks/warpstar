@@ -4,6 +4,8 @@ Every push to `main` deploys to production on Vercel. Run `pnpm lint && pnpm tes
 
 - `src/lib/github.ts` makes every GitHub call, for the browser and `api/repo.ts`. Keep it free of imports: Vercel runs the function as plain ESM.
 - `api/repo.ts` serves public, cached responses, so it passes `publicOnly` and never returns a private repo.
+- `api/_db.ts` is the cache on Kirby's [Kyberbase](https://github.com/colinhacks/kyber) box: each repo's history, and the index `/api/search` reads for the repo field's suggestions. Its schema is `db/schema.sql`. Every call fails soft, so with no `DATABASE_URL` or the box down, `/api/repo` reads from GitHub as before. The driver is `kybersql`, unpublished, packed into `vendor/` from the kyber repo.
+- `scripts/seed-index.ts` fills the suggestion index from GitHub search. Charting a repo indexes it too.
 - `api/_github.ts` holds the GitHub App ([settings](https://github.com/settings/apps/kirby-star-history)): the installation token `api/repo.ts` reads with, and the OAuth calls behind sign-in. Files starting with `_` aren't functions, and `.vercelignore` keeps the tests in `api/` from deploying as functions.
 - A visitor's token reaches the browser only through the page `api/auth/callback.ts` serves, never in a URL. A new deployment origin needs its callback URL added to the app.
 - Dependencies are exact versions at least 7 days old (`pnpm-workspace.yaml`).

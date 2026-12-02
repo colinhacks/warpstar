@@ -1,13 +1,93 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GET } from "./repo";
+import type { RepoData } from "../src/lib/github";
+import { readRepo, writeRepo } from "./_db";
+import { FRESH_MS, GET } from "./repo";
 
-afterEach(() => vi.unstubAllGlobals());
+vi.mock("./_db", () => ({ readRepo: vi.fn(async () => null), writeRepo: vi.fn(async () => {}) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.mocked(readRepo).mockReset().mockResolvedValue(null);
+  vi.mocked(writeRepo).mockClear();
+});
 
 const stubGitHub = (handler: (url: URL) => Response) =>
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request) => handler(new URL(String(input)))),
   );
+
+const zodRepo = () =>
+  Response.json({
+    private: false,
+    full_name: "colinhacks/zod",
+    description: null,
+    stargazers_count: 2,
+    html_url: "https://github.com/colinhacks/zod",
+    created_at: "2020-03-07T20:59:08Z",
+    owner: { avatar_url: "https://avatars.githubusercontent.com/u/3084745?v=4" },
+  });
+
+const stored = (ageMs: number): RepoData => ({
+  meta: {
+    fullName: "colinhacks/zod",
+    description: null,
+    stars: 1,
+    avatarUrl: "https://avatars.githubusercontent.com/u/3084745?v=4",
+    htmlUrl: "https://github.com/colinhacks/zod",
+    createdAt: "2020-03-07T20:59:08Z",
+  },
+  history: { start: 20000, daily: [1] },
+  fetchedAt: Date.now() - ageMs,
+});
+
+const rateLimited = () =>
+  Response.json(
+    { message: "API rate limit exceeded" },
+    { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1" } },
+  );
+
+describe("GET /api/repo from the box", () => {
+  const zod = () => GET(new Request("http://localhost/api/repo?name=colinhacks/zod"));
+
+  it("serves a stored copy under six hours old without asking GitHub", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS - 60_000));
+    stubGitHub(() => {
+      throw new Error("GitHub was asked");
+    });
+    const response = await zod();
+    expect(response.status).toBe(200);
+    expect((await response.json()).meta.stars).toBe(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("asks GitHub again for an older copy, and stores the answer", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    stubGitHub((url) => (url.pathname.endsWith("/history") ? Response.json([]) : zodRepo()));
+    const response = await zod();
+    expect((await response.json()).meta.stars).toBe(2);
+    expect(writeRepo).toHaveBeenCalledWith(
+      "colinhacks/zod",
+      expect.objectContaining({ meta: expect.objectContaining({ stars: 2 }) }),
+    );
+  });
+
+  it("serves the older copy when GitHub is out of requests", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    stubGitHub(rateLimited);
+    const response = await zod();
+    expect(response.status).toBe(200);
+    expect((await response.json()).meta.stars).toBe(1);
+  });
+
+  it("never serves a stored copy of a repo GitHub now calls missing", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    stubGitHub(() => Response.json({ message: "Not Found" }, { status: 404 }));
+    const response = await zod();
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("colinhacks/zod");
+  });
+});
 
 describe("GET /api/repo", () => {
   it("returns the history with an edge cache header", async () => {
