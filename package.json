@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "vercel-build": "pnpm build && node scripts/migrate.ts",
     "test": "vitest run",
     "db:generate": "reylo generate typescript 'api/sql/*.sql' --out api/_queries.ts",
     "lint": "oxlint --react-plugin --deny-warnings && oxfmt --check"

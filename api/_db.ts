@@ -1,9 +1,11 @@
 // Kirby's cache on its Kyberbase box (`reylo/schema.sql`): each repo's star history, and the index the
 // repo field's autocomplete searches. The queries are `api/sql/*.sql`, typed by Reylo into
-// `api/_queries.ts`. Every call fails soft: with no DATABASE_URL, or the box slow or down, Kirby reads
-// from GitHub as it would without it.
+// `api/_queries.ts`. A preview reads its own branch of the database (`api/_database-url.ts`). Every call
+// fails soft: with no DATABASE_URL, or the box slow or down, Kirby reads from GitHub as it would
+// without it.
 import { Postgres } from "kybersql";
 import type { RepoData } from "../src/lib/github.js";
+import { databaseUrl } from "./_database-url.js";
 import * as sql from "./_queries.js";
 
 /** How long a box answer may take before Kirby goes to GitHub instead. */
@@ -13,7 +15,7 @@ let db: Postgres | null | undefined;
 
 const client = () => {
   if (db === undefined) {
-    const url = process.env.DATABASE_URL?.trim();
+    const url = databaseUrl();
     db = url
       ? new Postgres(url, {
           max: 4,

@@ -7,7 +7,7 @@
 // star counts a window at a time: about 30 minutes for the repos of 1,000 stars or more. MAX resumes
 // a run that stopped, from the last window it printed.
 import { Postgres } from "kybersql";
-import { indexRepos } from "../api/_db.ts";
+import * as sql from "../api/_queries.ts";
 import { installationToken } from "../api/_github.ts";
 
 const min = Number(process.argv[2] ?? 1000);
@@ -18,6 +18,7 @@ if (!(await installationToken())) {
 if (!process.env.DATABASE_URL) {
   throw new Error("Set DATABASE_URL.");
 }
+const db = new Postgres(process.env.DATABASE_URL);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,7 +65,12 @@ for (;;) {
     const repos = items
       .filter((r) => !r.private)
       .map((r) => ({ fullName: r.full_name, stars: r.stargazers_count }));
-    await indexRepos(repos);
+    if (repos.length > 0) {
+      await db.query(sql.indexRepos, {
+        full_names: repos.map((r) => r.fullName),
+        stars: repos.map((r) => r.stars),
+      });
+    }
     indexed += repos.length;
     lowest = Math.min(lowest, ...repos.map((r) => r.stars));
     // About 30 a minute, GitHub's limit for search.
@@ -82,9 +88,6 @@ for (;;) {
   upper = lowest === upper ? lowest - 1 : lowest;
 }
 
-const db = new Postgres(process.env.DATABASE_URL);
 const [row] = await db.query<{ n: number }>("select count(*)::int4 as n from repo_index");
 console.log(`done: ${row?.n} repos in the index`);
 await db.end();
-// `api/_db.ts` keeps its pool open for the functions that share it, which would hold the process.
-process.exit(0);
