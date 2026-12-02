@@ -8,4 +8,5 @@ Every push to `main` deploys to production on Vercel. Run `pnpm lint && pnpm tes
 - A visitor's token reaches the browser only through the page `api/auth/callback.ts` serves, never in a URL. A new deployment origin needs its callback URL added to the app.
 - Dependencies are exact versions at least 7 days old (`pnpm-workspace.yaml`).
 - Series colors are the `--series-*` slots in `src/index.css`, in that order. A repo keeps its slot until it's removed.
-- The chart is lettered in xkcd Script (`public/fonts`, CC BY-NC 3.0, credited in the footer). `StarChart` measures text on a canvas, so it measures again once the font loads.
+- The chart is lettered in xkcd Script (`public/fonts`, CC BY-NC 3.0, credited in the sidebar's footnote). `StarChart` measures text on a canvas, so it measures again once the font loads.
+- The page is set in Instrument Sans (`public/fonts`, SIL OFL 1.1). `src/components/Sidebar.tsx` holds everything beside the chart, in 28px rows on a 13px/20px line. Its marks carry sub-pixel nudges measured with the optical-spacing skill: re-measure after changing one.

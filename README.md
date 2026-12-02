@@ -32,4 +32,4 @@ GITHUB_CLIENT_SECRET=
 
 Each origin that offers sign-in needs `<origin>/api/auth/callback` in the app's callback URLs.
 
-The chart font is [xkcd Script](https://github.com/ipython/xkcd-font), under CC BY-NC 3.0. Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.
+The chart font is [xkcd Script](https://github.com/ipython/xkcd-font), under CC BY-NC 3.0. The page font is [Instrument Sans](https://github.com/Instrument/instrument-sans), under the SIL OFL 1.1. Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.

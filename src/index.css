@@ -1,33 +1,41 @@
 @import "tailwindcss";
 
 @font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "xkcd Script";
   src: url("/fonts/xkcd-script.woff") format("woff");
   font-display: swap;
 }
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   --color-page: var(--page);
-  --color-raised: var(--raised);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-danger: var(--danger);
 }
 
 :root {
   color-scheme: light dark;
   --page: #ffffff;
-  --raised: #f4f4f5;
-  --line: rgb(0 0 0 / 0.08);
-  --line-strong: rgb(0 0 0 / 0.18);
-  --ink: #000000;
+  --fill: rgb(24 24 27 / 0.055);
+  --fill-2: rgb(24 24 27 / 0.09);
+  --ink: #18181b;
   --ink-2: #52525b;
-  --ink-3: #8b8b94;
-  --danger: #c93c22;
+  --ink-3: #8a8a93;
+  --ink-4: #c2c2c9;
+  --danger: #c8371d;
 
   /* chart.xkcd's palette, with its yellow deepened to read on white. */
   --series-1: #dd4528;
@@ -42,15 +50,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #111111;
-    --raised: #222222;
-    --line: rgb(255 255 255 / 0.1);
-    --line-strong: rgb(255 255 255 / 0.22);
-    --ink: #f2f2f2;
-    --ink-2: #b4b4bc;
-    --ink-3: #85858f;
-    --danger: #ef6a50;
-    --series-3: #f3db52;
+    --page: #141415;
+    --fill: rgb(255 255 255 / 0.065);
+    --fill-2: rgb(255 255 255 / 0.1);
+    --ink: #e6e6e8;
+    --ink-2: #a8a8b0;
+    --ink-3: #75757e;
+    --ink-4: #46464d;
+    --danger: #f07a5f;
+    --series-1: #f0603f;
+    --series-2: #3fb2ee;
+    --series-3: #eec12a;
+    --series-4: #f293c1;
   }
 }
 

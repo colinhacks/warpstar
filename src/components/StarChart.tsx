@@ -382,6 +382,21 @@ function StarChartImpl({
     };
   }, [hover, innerW, innerH, yOf, size]);
 
+  const tickAnchor = (px: number) => (px > innerW - 30 ? "end" : px < 30 ? "start" : "middle");
+  // While a date is written on the axis, the ticks it would cover give way to it whole.
+  const visibleTicks = xTicks.filter((t) => {
+    if (!readout) {
+      return true;
+    }
+    const px = x(t.x);
+    const w = textWidth(t.label, size.tick);
+    const anchor = tickAnchor(px);
+    const left = anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
+    return (
+      left + w < readout.date.x - readout.date.w / 2 || left > readout.date.x + readout.date.w / 2
+    );
+  });
+
   const summary = series
     .map((s) => `${s.label}: ${formatFull(cumulative(s.history.daily).at(-1) ?? 0)} stars`)
     .join(", ");
@@ -440,12 +455,12 @@ function StarChartImpl({
                 {yTickText[i]}
               </text>
             ))}
-            {xTicks.map((t) => (
+            {visibleTicks.map((t) => (
               <text
                 key={t.x}
                 x={x(t.x)}
                 y={innerH + 24}
-                textAnchor={x(t.x) > innerW - 30 ? "end" : x(t.x) < 30 ? "start" : "middle"}
+                textAnchor={tickAnchor(x(t.x))}
                 fontSize={size.tick}
                 style={text}
               >
