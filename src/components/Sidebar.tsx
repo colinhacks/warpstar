@@ -1,7 +1,15 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { formatFull, formatTime } from "../lib/format";
 import { parseRepoInput } from "../lib/github";
 import { getSession, signIn, signOut, subscribe } from "../lib/session";
+import { fetchSuggestions, suggestionQuery, withSuggestion, type Suggestion } from "../lib/suggest";
 import { MAX_REPOS } from "../lib/view";
 import { seriesColor, type RepoEntry } from "../state/useRepos";
 import { CrossIcon, cx, GitHubMark } from "./ui";
@@ -11,6 +19,35 @@ import { CrossIcon, cx, GitHubMark } from "./ui";
 // the ×) sit on its lowercase letters, about 1px under the row's centre.
 
 const quiet = "cursor-pointer text-ink-2 hover:text-ink";
+
+/** Suggestions for a search, after a 120ms pause in typing; [] while there are none. */
+const useSuggestions = (query: string | null) => {
+  const [found, setFound] = useState<{ query: string; repos: Suggestion[] } | null>(null);
+  useEffect(() => {
+    if (!query) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchSuggestions(query, controller.signal).then(
+        (repos) => setFound({ query, repos }),
+        () => {},
+      );
+    }, 120);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+  if (!query || !found) {
+    return [];
+  }
+  // Until the new search answers, the last one's repos that still match, so the list doesn't flicker.
+  const lower = query.toLowerCase();
+  return found.query === query
+    ? found.repos
+    : found.repos.filter((repo) => repo.fullName.toLowerCase().includes(lower));
+};
 
 /** The field that adds repos: the sidebar's, or the big one on the empty page (`large`). */
 export function AddRepo({
@@ -25,9 +62,17 @@ export function AddRepo({
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
+  const listId = useId();
 
-  const submit = () => {
-    const parts = value.split(/[\s,]+/).filter(Boolean);
+  const suggestions = useSuggestions(full ? null : suggestionQuery(value));
+  const open = focused && !dismissed && suggestions.length > 0;
+  const active = open && highlight < suggestions.length ? highlight : -1;
+
+  const submit = (text: string) => {
+    const parts = text.split(/[\s,]+/).filter(Boolean);
     if (parts.length === 0) {
       return;
     }
@@ -43,46 +88,136 @@ export function AddRepo({
     }
   };
 
+  /** Puts a suggestion in place of the token being typed, and adds what the field then holds. */
+  const pick = (repo: Suggestion) => {
+    const text = withSuggestion(value, repo.fullName);
+    setValue(text);
+    setDismissed(true);
+    setHighlight(-1);
+    submit(text);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const chosen = active >= 0 ? suggestions[active] : undefined;
+    const count = suggestions.length;
+    if (event.nativeEvent.isComposing || count === 0) {
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const from = open ? active : -1;
+      setDismissed(false);
+      setHighlight(
+        event.key === "ArrowDown" ? (from + 1) % count : from <= 0 ? count - 1 : from - 1,
+      );
+    } else if (event.key === "Enter" && chosen) {
+      event.preventDefault();
+      pick(chosen);
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setDismissed(true);
+      setHighlight(-1);
+    }
+  };
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        submit(value);
       }}
     >
-      {/* 1px of padding under the text: Instrument Sans seats its capitals 0.3px low when centred. */}
-      <input
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setError(null);
-        }}
-        disabled={full}
-        placeholder={
-          full
-            ? `The chart holds ${MAX_REPOS} repos`
-            : large
-              ? "owner/repo or a GitHub link"
-              : "Add owner/repo or a link"
-        }
-        aria-label="Add repos: owner/repo or a GitHub link"
-        aria-invalid={error !== null}
-        aria-describedby={error ? "add-error" : undefined}
-        autoFocus={large}
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        enterKeyHint="go"
-        className={cx(
-          "block w-full bg-fill outline-none placeholder:text-ink-3 disabled:opacity-60",
-          large
-            ? "h-[52px] rounded-xl px-[18px] text-[17px]"
-            : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-[37px] pointer-coarse:text-base",
-          error
-            ? "shadow-[inset_0_0_0_1px_var(--danger)]"
-            : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
-        )}
-      />
+      <div className="relative">
+        {/* 1px of padding under the text: Instrument Sans seats its capitals 0.3px low when centred. */}
+        <input
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setError(null);
+            setDismissed(false);
+            setHighlight(-1);
+          }}
+          onKeyDown={onKeyDown}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          disabled={full}
+          placeholder={
+            full
+              ? `The chart holds ${MAX_REPOS} repos`
+              : large
+                ? "owner/repo or a GitHub link"
+                : "Add owner/repo or a link"
+          }
+          role="combobox"
+          aria-label="Add repos: owner/repo or a GitHub link"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          aria-invalid={error !== null}
+          aria-describedby={error ? "add-error" : undefined}
+          autoFocus={large}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          className={cx(
+            "block w-full bg-fill outline-none placeholder:text-ink-3 disabled:opacity-60",
+            large
+              ? "h-[52px] rounded-xl px-[18px] text-[17px]"
+              : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-[37px] pointer-coarse:text-base",
+            error
+              ? "shadow-[inset_0_0_0_1px_var(--danger)]"
+              : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
+          )}
+        />
+        {/* The panel is the field's fill made opaque, and its rows' text starts where the field's
+            does (panel padding + row padding = the field's). Names sit 0.3px low in a 28px row, the
+            whole-pixel floor; the count shares their baseline. */}
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Suggested repos"
+          hidden={!open}
+          onMouseDown={(event) => event.preventDefault()}
+          onMouseLeave={() => setHighlight(-1)}
+          className={cx(
+            "absolute inset-x-0 top-full z-10 bg-page bg-[linear-gradient(var(--fill),var(--fill))]",
+            large ? "mt-2 rounded-xl p-1.5 text-[15px]" : "mt-1 rounded-md p-1",
+          )}
+        >
+          {open &&
+            suggestions.map((repo, i) => {
+              const slash = repo.fullName.indexOf("/");
+              return (
+                <li
+                  key={repo.fullName}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseMove={() => i !== active && setHighlight(i)}
+                  onClick={() => pick(repo)}
+                  className={cx(
+                    "flex cursor-pointer items-center gap-3",
+                    large ? "h-9 rounded-lg px-3" : "h-7 rounded-[4px] px-1.5",
+                    i === active && "bg-fill",
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="text-ink-3">{repo.fullName.slice(0, slash + 1)}</span>
+                    {repo.fullName.slice(slash + 1)}
+                  </span>
+                  {/* Half a pixel in: the figures' right bearing left the count 0.5px nearer the
+                      panel's edge than the name's first letter sits from the other. */}
+                  <span className="tabular -translate-x-[0.5px] text-ink-3">
+                    {formatFull(repo.stars)}
+                  </span>
+                </li>
+              );
+            })}
+        </ul>
+      </div>
       {error && (
         <p
           id="add-error"
