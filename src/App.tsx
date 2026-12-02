@@ -9,7 +9,7 @@ import {
   TextAction,
 } from "./components/Sidebar";
 import { StarChart, type ChartSeries } from "./components/StarChart";
-import { cx } from "./components/ui";
+import { cx, LogoMark } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
 import { formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData } from "./lib/github";
@@ -56,7 +56,10 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
       </header>
       <main className="flex flex-1 flex-col items-center justify-center pb-[12vh]">
         <h1 className="flex flex-col items-center gap-3">
-          <span className="text-[44px] leading-none font-[640] tracking-[-0.03em]">Kirby</span>
+          <span className="flex items-center gap-3 text-[44px] leading-none font-[640] tracking-[-0.03em]">
+            <LogoMark className="size-11 shrink-0" />
+            Kirby
+          </span>
           <span className="text-[15px] text-ink-3">Track and compare GitHub stars over time</span>
         </h1>
         <div className="mt-9 w-full max-w-[560px]">
@@ -256,9 +259,13 @@ export function App() {
     <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-11 lg:pr-10 lg:pb-11 lg:pl-12">
       {/* The column stretches to the chart's height, so its foot ends level with the year labels. */}
       <aside className="flex flex-col lg:pb-2">
-        <header className="flex h-7 items-baseline justify-between lg:mt-1.5 lg:h-5">
-          <h1 className="flex items-baseline gap-2">
-            <a href="/" className="text-base font-[640] tracking-[-0.015em]">
+        <header className="flex h-7 items-center justify-between lg:mt-1.5 lg:h-5">
+          <h1 className="flex items-center">
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 text-base leading-5 font-[640] tracking-[-0.015em]"
+            >
+              <LogoMark className="size-5 shrink-0" />
               Kirby
             </a>
           </h1>
