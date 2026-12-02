@@ -1,17 +1,18 @@
 // Fills the autocomplete index with every public repo of at least MIN stars, from GitHub search. Run
 // it again to refresh the counts; charting a repo also indexes it.
 //
-//   lowkey run --reason "Seed Kirby's autocomplete index" GITHUB_APP_ID GITHUB_APP_PRIVATE_KEY DATABASE_URL -- node scripts/seed-index.ts [MIN]
+//   lowkey run --reason "Seed Kirby's autocomplete index" GITHUB_APP_ID GITHUB_APP_PRIVATE_KEY DATABASE_URL -- node scripts/seed-index.ts [MIN] [MAX]
 //
 // GitHub search answers at most 1,000 results a query and 30 queries a minute, so it walks down the
-// star counts a window at a time: about 25 minutes for the repos of 1,000 stars or more.
+// star counts a window at a time: about 30 minutes for the repos of 1,000 stars or more. MAX resumes
+// a run that stopped, from the last window it printed.
 import { Postgres } from "kybersql";
 import { indexRepos } from "../api/_db.ts";
 import { installationToken } from "../api/_github.ts";
 
 const min = Number(process.argv[2] ?? 1000);
-const token = await installationToken();
-if (!token) {
+const max = process.argv[3] ? Number(process.argv[3]) : null;
+if (!(await installationToken())) {
   throw new Error("Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY.");
 }
 if (!process.env.DATABASE_URL) {
@@ -28,6 +29,8 @@ interface SearchPage {
 const search = async (query: string, page: number): Promise<SearchPage> => {
   const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=100&page=${page}`;
   for (;;) {
+    // An installation token lasts an hour; this hands back a new one before it runs out.
+    const token = await installationToken();
     const response = await fetch(url, {
       headers: {
         Accept: "application/vnd.github+json",
@@ -49,7 +52,7 @@ const search = async (query: string, page: number): Promise<SearchPage> => {
   }
 };
 
-let upper: number | null = null;
+let upper: number | null = max;
 let indexed = 0;
 for (;;) {
   const range = upper === null ? `>=${min}` : `${min}..${upper}`;
@@ -83,3 +86,5 @@ const db = new Postgres(process.env.DATABASE_URL);
 const [row] = await db.query<{ n: number }>("select count(*)::int4 as n from repo_index");
 console.log(`done: ${row?.n} repos in the index`);
 await db.end();
+// `api/_db.ts` keeps its pool open for the functions that share it, which would hold the process.
+process.exit(0);
