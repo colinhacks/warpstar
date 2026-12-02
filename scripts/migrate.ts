@@ -1,8 +1,8 @@
 // Runs Reylo's migrations on the deployment's database, as the last step of Vercel's build
-// (`vercel-build`): production's main, or the preview's branch (api/_database-url.ts). A preview's
-// branch the migrations can't go onto, such as one that ran a draft migration its Git branch has
-// since edited, is reset to a fresh copy of main and migrated again. Without DATABASE_URL it does
-// nothing.
+// (`buildCommand` in vercel.json): production's main, or the preview's branch
+// (api/_database-url.ts). A preview's branch the migrations can't go onto, such as one that ran a
+// draft migration its Git branch has since edited, is reset to a fresh copy of main and migrated
+// again. Without DATABASE_URL it does nothing.
 import { execFileSync } from "node:child_process";
 import { Postgres } from "kybersql";
 import { databaseUrl, previewBranch } from "../api/_database-url.ts";
