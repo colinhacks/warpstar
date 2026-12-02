@@ -60,7 +60,7 @@ export const writeRepo = async (name: string, data: RepoData): Promise<void> => 
   const canonical = data.meta.fullName.toLowerCase();
   await run(
     `insert into repo_history (name, data, fetched_at)
-       select n, $3::jsonb, to_timestamp($4::float8 / 1000) from unnest(array[$1::text, $2::text]) as n
+       select distinct n, $3::jsonb, to_timestamp($4::float8 / 1000) from unnest(array[$1::text, $2::text]) as n
      on conflict (name) do update set data = excluded.data, fetched_at = excluded.fetched_at`,
     [name, canonical, JSON.stringify(data), data.fetchedAt],
   );
@@ -78,7 +78,7 @@ export const indexRepos = async (repos: IndexedRepo[]): Promise<void> => {
   }
   await run(
     `insert into repo_index (name, full_name, stars)
-       select lower(f), f, s from unnest($1::text[], $2::int4[]) as r(f, s)
+       select distinct on (lower(f)) lower(f), f, s from unnest($1::text[], $2::int4[]) as r(f, s)
      on conflict (name) do update set full_name = excluded.full_name, stars = excluded.stars, updated_at = now()`,
     [repos.map((r) => r.fullName), repos.map((r) => r.stars)],
   );

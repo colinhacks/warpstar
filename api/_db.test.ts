@@ -1,0 +1,102 @@
+// Runs _db.ts's real SQL on a throwaway Postgres, started from the `initdb` and `pg_ctl` on PATH
+// (Homebrew's `postgresql`), with `db/schema.sql` applied. Skipped where there are none.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { RepoData } from "../src/lib/github";
+
+const has = (bin: string) => {
+  try {
+    execFileSync("which", [bin], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => resolve(port));
+    });
+  });
+
+const repo = (fullName: string, stars: number, fetchedAt = 1_700_000_000_000) =>
+  ({ meta: { fullName, stars }, history: [], fetchedAt }) as unknown as RepoData;
+
+describe.skipIf(!has("initdb") || !has("pg_ctl") || !has("psql"))("_db on Postgres", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kirby-db-"));
+  const data = join(dir, "data");
+  let db: typeof import("./_db");
+
+  beforeAll(async () => {
+    const port = await freePort();
+    execFileSync("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "--no-sync"], {
+      stdio: "ignore",
+    });
+    execFileSync("pg_ctl", [
+      "start",
+      "-D",
+      data,
+      "-w",
+      "-l",
+      join(dir, "log"),
+      "-o",
+      `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off`,
+    ]);
+    const url = `postgres://postgres@127.0.0.1:${port}/postgres?sslmode=disable`;
+    execFileSync("psql", [url, "-q", "-v", "ON_ERROR_STOP=1", "-f", "db/schema.sql"]);
+    process.env.DATABASE_URL = url;
+    db = await import("./_db");
+  }, 30_000);
+
+  afterAll(() => {
+    execFileSync("pg_ctl", ["stop", "-D", data, "-m", "immediate"], { stdio: "ignore" });
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("stores a history and reads it back", async () => {
+    expect(await db.readRepo("colinhacks/zod")).toBeNull();
+    await db.writeRepo("colinhacks/zod", repo("colinhacks/zod", 40_000));
+    expect((await db.readRepo("colinhacks/zod"))?.meta.stars).toBe(40_000);
+
+    await db.writeRepo("colinhacks/zod", repo("colinhacks/zod", 41_000, 1_800_000_000_000));
+    const stored = await db.readRepo("colinhacks/zod");
+    expect(stored?.meta.stars).toBe(41_000);
+    expect(stored?.fetchedAt).toBe(1_800_000_000_000);
+  });
+
+  test("stores a renamed repo under both names", async () => {
+    await db.writeRepo("old-owner/old-name", repo("New-Owner/New-Name", 7));
+    expect((await db.readRepo("old-owner/old-name"))?.meta.fullName).toBe("New-Owner/New-Name");
+    expect((await db.readRepo("new-owner/new-name"))?.meta.fullName).toBe("New-Owner/New-Name");
+    expect(await db.searchRepos("new-owner")).toEqual([
+      { fullName: "New-Owner/New-Name", stars: 7 },
+    ]);
+  });
+
+  test("searches the index, prefix matches first, then by stars", async () => {
+    await db.indexRepos([
+      { fullName: "vercel/next.js", stars: 140_000 },
+      { fullName: "vercel/swr", stars: 32_000 },
+      { fullName: "someone/vercel-tools", stars: 200_000 },
+      { fullName: "acme/my_vercel", stars: 500_000 },
+      // A repo twice in one batch must not drop the batch.
+      { fullName: "vercel/swr", stars: 32_000 },
+    ]);
+    expect((await db.searchRepos("vercel"))?.map((r) => r.fullName)).toEqual([
+      "someone/vercel-tools",
+      "vercel/next.js",
+      "vercel/swr",
+      "acme/my_vercel",
+    ]);
+    expect((await db.searchRepos("y_v"))?.map((r) => r.fullName)).toEqual(["acme/my_vercel"]);
+    expect(await db.searchRepos("y%v")).toEqual([]);
+  });
+});
