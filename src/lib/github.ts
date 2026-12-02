@@ -282,3 +282,59 @@ export const fetchRepoData = async (
     fetchedAt: now,
   };
 };
+
+interface SuggestionsResponse {
+  data?: {
+    viewer: {
+      pinnedItems: { nodes: Array<{ nameWithOwner?: string; isPrivate?: boolean } | null> };
+      repositories: { nodes: Array<{ nameWithOwner: string } | null> };
+    } | null;
+  };
+  errors?: Array<{ message: string }>;
+}
+
+const SUGGESTIONS_QUERY = `{
+  viewer {
+    pinnedItems(first: 6, types: REPOSITORY) { nodes { ... on Repository { nameWithOwner isPrivate } } }
+    repositories(first: 6, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) { nodes { nameWithOwner } }
+  }
+}`;
+
+/** Pinned repos first, then owned ones, public only, without repeats, at most `limit`. */
+export const pickSuggestions = (response: SuggestionsResponse, limit = 6): string[] => {
+  const viewer = response.data?.viewer;
+  if (!viewer) {
+    return [];
+  }
+  const names = [
+    ...viewer.pinnedItems.nodes.filter((n) => n?.nameWithOwner && n.isPrivate === false),
+    ...viewer.repositories.nodes,
+  ].flatMap((n) => (n?.nameWithOwner ? [n.nameWithOwner] : []));
+  return names
+    .filter((name, i) => names.findIndex((o) => o.toLowerCase() === name.toLowerCase()) === i)
+    .slice(0, limit);
+};
+
+/**
+ * A signed-in visitor's own repos to offer as one-click adds: the ones they pinned on their
+ * profile, then their most-starred. Pins are public, so the app needs no permission to read them.
+ */
+export const fetchSuggestedRepos = async (
+  token: string,
+  options: Pick<FetchRepoOptions, "fetch" | "signal"> = {},
+): Promise<string[]> => {
+  const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const response = await doFetch("https://api.github.com/graphql", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query: SUGGESTIONS_QUERY }),
+    signal: options.signal,
+  });
+  if (response.status === 401) {
+    throw new GitHubError("bad_token", "GitHub rejected the access token.");
+  }
+  if (!response.ok) {
+    throw new GitHubError("failed", `GitHub returned ${response.status}.`);
+  }
+  return pickSuggestions((await response.json()) as SuggestionsResponse);
+};

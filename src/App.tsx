@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Account,
   AddRepo,
@@ -12,9 +12,9 @@ import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
 import { formatRange } from "./lib/format";
-import { type RepoData } from "./lib/github";
+import { fetchSuggestedRepos, type RepoData } from "./lib/github";
 import { lastDay } from "./lib/history";
-import { getToken, signOut } from "./lib/session";
+import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
 
@@ -22,8 +22,33 @@ const EXAMPLES = ["colinhacks/zod", "vercel/next.js", "oven-sh/bun"];
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
 
+/** A signed-in visitor's pinned and most-starred repos: null while they load, [] when signed out. */
+const useYourRepos = () => {
+  const login = useSyncExternalStore(subscribe, getSession)?.login ?? null;
+  const [loaded, setLoaded] = useState<{ login: string; repos: string[] } | null>(null);
+  useEffect(() => {
+    if (!login) {
+      return;
+    }
+    const controller = new AbortController();
+    getToken()
+      .then((token) => (token ? fetchSuggestedRepos(token, { signal: controller.signal }) : []))
+      .then(
+        (repos) => setLoaded({ login, repos }),
+        () => !controller.signal.aborted && setLoaded({ login, repos: [] }),
+      );
+    return () => controller.abort();
+  }, [login]);
+  if (!login) {
+    return [];
+  }
+  return loaded?.login === login ? loaded.repos : null;
+};
+
 /** The page before anything is on the chart: one big field in the middle, like a search page. */
 function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
+  const yours = useYourRepos();
+  const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   return (
     <div className="flex min-h-dvh flex-col px-4 text-[13px] leading-5 sm:px-8">
       <header className="flex h-16 items-center justify-end">
@@ -37,20 +62,25 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
         <div className="mt-9 w-full max-w-[560px]">
           <AddRepo onAdd={onAdd} large />
         </div>
-        <p className="mt-5 text-center text-ink-3">
-          Try{" "}
-          {EXAMPLES.map((repo, i) => (
-            <span key={repo}>
-              {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
-              <button
-                type="button"
-                onClick={() => onAdd([repo])}
-                className="cursor-pointer text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
-              >
-                {repo}
-              </button>
-            </span>
-          ))}
+        {/* Holds its line while a signed-in visitor's own repos load, so the page doesn't jump. */}
+        <p className="mt-5 min-h-5 max-w-[560px] text-center text-ink-3">
+          {repos && (
+            <>
+              {repos === yours ? "Your repos:" : "Try"}{" "}
+              {repos.map((repo, i) => (
+                <span key={repo}>
+                  {i > 0 && (repos === EXAMPLES && i === repos.length - 1 ? " or " : ", ")}
+                  <button
+                    type="button"
+                    onClick={() => onAdd([repo])}
+                    className="cursor-pointer text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
+                  >
+                    {repo}
+                  </button>
+                </span>
+              ))}
+            </>
+          )}
         </p>
       </main>
       <footer className="pb-6">

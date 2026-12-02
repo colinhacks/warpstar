@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DAY_MS,
   fetchRepoData,
+  fetchSuggestedRepos,
   GitHubError,
   historyFromWeeks,
   lastPageFromLink,
   parseRepoInput,
+  pickSuggestions,
   type HistoryWeek,
 } from "./github";
 
@@ -158,5 +160,64 @@ describe("fetchRepoData", () => {
     const fetch = vi.fn();
     await expect(fetchRepoData("nope", { fetch })).rejects.toMatchObject({ kind: "invalid" });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("pickSuggestions", () => {
+  it("puts pins first, skips private pins and repeats, and stops at the limit", () => {
+    const response = {
+      data: {
+        viewer: {
+          pinnedItems: {
+            nodes: [
+              { nameWithOwner: "colinhacks/zod", isPrivate: false },
+              { nameWithOwner: "colinhacks/secret", isPrivate: true },
+              {},
+              { nameWithOwner: "trpc/trpc", isPrivate: false },
+            ],
+          },
+          repositories: {
+            nodes: [
+              { nameWithOwner: "colinhacks/Zod" },
+              { nameWithOwner: "colinhacks/zshy" },
+              null,
+            ],
+          },
+        },
+      },
+    };
+    expect(pickSuggestions(response)).toEqual(["colinhacks/zod", "trpc/trpc", "colinhacks/zshy"]);
+    expect(pickSuggestions(response, 2)).toEqual(["colinhacks/zod", "trpc/trpc"]);
+  });
+
+  it("returns nothing when GitHub answered with errors", () => {
+    expect(pickSuggestions({ errors: [{ message: "Something went wrong" }] })).toEqual([]);
+  });
+});
+
+describe("fetchSuggestedRepos", () => {
+  it("posts the query with the visitor's token", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        data: {
+          viewer: {
+            pinnedItems: { nodes: [] },
+            repositories: { nodes: [{ nameWithOwner: "a/b" }] },
+          },
+        },
+      }),
+    );
+    await expect(fetchSuggestedRepos("tok", { fetch })).resolves.toEqual(["a/b"]);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.github.com/graphql");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
+  it("reports a rejected token as bad_token", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 401 }));
+    await expect(fetchSuggestedRepos("tok", { fetch })).rejects.toMatchObject({
+      kind: "bad_token",
+    });
   });
 });
