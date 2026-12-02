@@ -11,6 +11,24 @@ export const formatTicks = (ticks: number[]) => {
 
 export const formatFull = (value: number) => full.format(Math.round(value));
 
+const scaled = (value: number, unit: number, suffix: string) => {
+  const tenths = Math.round((value * 10) / unit);
+  return tenths < 1000 ? `${tenths / 10}${suffix}` : `${Math.round(value / unit)}${suffix}`;
+};
+
+/**
+ * A count as GitHub's counters write it: in full below 1,000, then thousands to one decimal without a
+ * trailing ".0" ("1k", "14.8k"), and whole from 100k ("144k"), rounded half up. Millions follow the
+ * same steps.
+ */
+export const formatCompact = (value: number) => {
+  const n = Math.round(value);
+  if (n < 1000) {
+    return String(n);
+  }
+  return Math.round(n / 1000) < 1000 ? scaled(n, 1000, "k") : scaled(n, 1_000_000, "m");
+};
+
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

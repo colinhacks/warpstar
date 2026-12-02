@@ -6,13 +6,13 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { formatFull, formatTime } from "../lib/format";
+import { formatCompact, formatFull, formatTime } from "../lib/format";
 import { parseRepoInput } from "../lib/github";
 import { getSession, signIn, signOut, subscribe } from "../lib/session";
 import { fetchSuggestions, suggestionQuery, withSuggestion, type Suggestion } from "../lib/suggest";
 import { MAX_REPOS } from "../lib/view";
 import { seriesColor, type RepoEntry } from "../state/useRepos";
-import { CrossIcon, cx, GitHubMark } from "./ui";
+import { CrossIcon, cx, GitHubMark, StarIcon } from "./ui";
 
 // The sidebar's pieces, top to bottom: the add field, the repos as the chart's legend, the
 // settings, and the account. Every row is 28px on a 13px/20px line. Marks beside a name (the key,
@@ -172,9 +172,12 @@ export function AddRepo({
               : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
           )}
         />
-        {/* The panel is the field's fill made opaque, and its rows' text starts where the field's
-            does (panel padding + row padding = the field's). Names sit 0.3px low in a 28px row, the
-            whole-pixel floor; the count shares their baseline. */}
+        {/* The panel is the field's fill made opaque, and each row's avatar starts where the field's
+            text does (panel padding + row padding = the field's). Names sit 0.3px low in a 28px row,
+            the whole-pixel floor; the count shares their baseline. The avatar and the star, taller
+            than a lowercase letter, centre on the cap band instead: centred in a 28px row they read
+            0.9px high, and within 0.2px in the big field's 36px row. The count ends in "k" for most
+            repos, which leaves it as far from the panel's edge as the avatar is from the other. */}
         <ul
           id={listId}
           role="listbox"
@@ -190,28 +193,49 @@ export function AddRepo({
           {open &&
             suggestions.map((repo, i) => {
               const slash = repo.fullName.indexOf("/");
+              const stars = `${formatFull(repo.stars)} stars`;
               return (
                 <li
                   key={repo.fullName}
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
+                  aria-label={`${repo.fullName}, ${stars}`}
                   onMouseMove={() => i !== active && setHighlight(i)}
                   onClick={() => pick(repo)}
                   className={cx(
-                    "flex cursor-pointer items-center gap-3",
+                    "flex cursor-pointer items-center",
                     large ? "h-9 rounded-lg px-3" : "h-7 rounded-[4px] px-1.5",
                     i === active && "bg-fill",
                   )}
                 >
+                  {/* github.com/<login>.png redirects to the avatar of an org or a user alike
+                      (avatars.githubusercontent.com/<login> gives orgs the default). The two can't
+                      be told apart by login, so one shape for both. The hairline keeps a white
+                      avatar's edge on the panel. */}
+                  <img
+                    src={`https://github.com/${repo.fullName.slice(0, slash)}.png?size=${large ? 40 : 32}`}
+                    alt=""
+                    className={cx(
+                      "shrink-0 bg-fill outline-1 -outline-offset-1 outline-fill-2",
+                      large
+                        ? "mr-2.5 size-5 rounded-[5px]"
+                        : "mr-2 size-4 translate-y-[0.9px] rounded-[4px]",
+                    )}
+                  />
                   <span className="min-w-0 flex-1 truncate">
                     <span className="text-ink-3">{repo.fullName.slice(0, slash + 1)}</span>
                     {repo.fullName.slice(slash + 1)}
                   </span>
-                  {/* Half a pixel in: the figures' right bearing left the count 0.5px nearer the
-                      panel's edge than the name's first letter sits from the other. */}
-                  <span className="tabular -translate-x-[0.5px] text-ink-3">
-                    {formatFull(repo.stars)}
+                  <span
+                    title={stars}
+                    className={cx(
+                      "ml-3 flex items-center text-ink-3",
+                      large ? "gap-1" : "gap-[3px]",
+                    )}
+                  >
+                    <StarIcon className={large ? "size-3.5" : "size-3 translate-y-[0.85px]"} />
+                    <span className="tabular">{formatCompact(repo.stars)}</span>
                   </span>
                 </li>
               );
