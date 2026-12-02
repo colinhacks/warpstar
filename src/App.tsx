@@ -57,7 +57,7 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
       <main className="flex flex-1 flex-col items-center justify-center pb-[12vh]">
         <h1 className="flex flex-col items-center gap-3">
           <span className="text-[44px] leading-none font-[640] tracking-[-0.03em]">Kirby</span>
-          <span className="text-[15px] text-ink-3">Daily GitHub star history</span>
+          <span className="text-[15px] text-ink-3">Track and compare GitHub stars over time</span>
         </h1>
         <div className="mt-9 w-full max-w-[560px]">
           <AddRepo onAdd={onAdd} large />
@@ -261,7 +261,6 @@ export function App() {
             <a href="/" className="text-base font-[640] tracking-[-0.015em]">
               Kirby
             </a>
-            <span className="text-ink-3">Daily GitHub star history</span>
           </h1>
           <div className="lg:hidden">
             <Account compact />
