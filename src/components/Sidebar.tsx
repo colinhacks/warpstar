@@ -4,23 +4,24 @@ import { parseRepoInput } from "../lib/github";
 import { getSession, signIn, signOut, subscribe } from "../lib/session";
 import { MAX_REPOS } from "../lib/view";
 import { seriesColor, type RepoEntry } from "../state/useRepos";
-import { CrossIcon, cx, GitHubMark, PlusIcon } from "./ui";
+import { CrossIcon, cx, GitHubMark } from "./ui";
 
-// The sidebar's pieces, top to bottom: the add field, the repos as the chart's legend (or examples
-// to try), the settings, and the account. Every row is 28px on a 13px/20px line. Marks beside a
-// name (the key, ×, +) sit on its lowercase letters, about 1px under the row's centre.
+// The sidebar's pieces, top to bottom: the add field, the repos as the chart's legend, the
+// settings, and the account. Every row is 28px on a 13px/20px line. Marks beside a name (the key,
+// the ×) sit on its lowercase letters, about 1px under the row's centre.
 
 const quiet = "cursor-pointer text-ink-2 hover:text-ink";
 
+/** The field that adds repos: the sidebar's, or the big one on the empty page (`large`). */
 export function AddRepo({
   onAdd,
-  full,
-  autoFocus,
+  full = false,
+  large = false,
 }: {
   /** Adds repos, or says why it couldn't. */
   onAdd: (names: string[]) => string | null;
-  full: boolean;
-  autoFocus: boolean;
+  full?: boolean;
+  large?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -57,24 +58,37 @@ export function AddRepo({
           setError(null);
         }}
         disabled={full}
-        placeholder={full ? `The chart holds ${MAX_REPOS} repos` : "Add owner/repo or a link"}
+        placeholder={
+          full
+            ? `The chart holds ${MAX_REPOS} repos`
+            : large
+              ? "owner/repo or a GitHub link"
+              : "Add owner/repo or a link"
+        }
         aria-label="Add repos: owner/repo or a GitHub link"
         aria-invalid={error !== null}
         aria-describedby={error ? "add-error" : undefined}
-        autoFocus={autoFocus}
+        autoFocus={large}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="go"
         className={cx(
-          "block h-[33px] w-full rounded-md bg-fill px-2.5 pb-px outline-none placeholder:text-ink-3 disabled:opacity-60 max-lg:h-[37px] pointer-coarse:text-base",
+          "block w-full bg-fill outline-none placeholder:text-ink-3 disabled:opacity-60",
+          large
+            ? "h-[52px] rounded-xl px-[18px] text-[17px]"
+            : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-[37px] pointer-coarse:text-base",
           error
             ? "shadow-[inset_0_0_0_1px_var(--danger)]"
             : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
         )}
       />
       {error && (
-        <p id="add-error" role="alert" className="mt-1.5 text-xs leading-4 text-danger">
+        <p
+          id="add-error"
+          role="alert"
+          className={cx("text-xs leading-4 text-danger", large ? "mt-2.5 text-center" : "mt-1.5")}
+        >
           {error}
         </p>
       )}
@@ -213,38 +227,6 @@ export function RepoList({
           Clear all
         </button>
       )}
-    </div>
-  );
-}
-
-/** Examples to start from, in place of the legend while the chart is empty. */
-export function TryList({
-  examples,
-  onPick,
-}: {
-  examples: string[][];
-  onPick: (repos: string[]) => void;
-}) {
-  return (
-    <div>
-      <p className="h-7 leading-7 text-ink-3">Try</p>
-      <ul>
-        {examples.map((repos) => (
-          <li
-            key={repos.join()}
-            className="grid h-7 grid-cols-[14px_minmax(0,1fr)] items-center gap-x-2.5"
-          >
-            <PlusIcon className="translate-y-[1.2px] justify-self-center text-ink-3" />
-            <button
-              type="button"
-              onClick={() => onPick(repos)}
-              className="cursor-pointer justify-self-start text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
-            >
-              {repos.join(", ")}
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

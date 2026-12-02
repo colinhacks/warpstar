@@ -16,11 +16,3 @@ export function CrossIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-
-export function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 9 9" width="9" height="9" className={className} aria-hidden="true">
-      <path d="M4.5 1v7M1 4.5h7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    </svg>
-  );
-}

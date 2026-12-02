@@ -7,7 +7,6 @@ import {
   RepoList,
   Setting,
   TextAction,
-  TryList,
 } from "./components/Sidebar";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx } from "./components/ui";
@@ -22,6 +21,44 @@ import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
 const EXAMPLES = [["colinhacks/zod"], ["vercel/next.js"], ["denoland/deno", "oven-sh/bun"]];
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
+
+/** The page before anything is on the chart: one big field in the middle, like a search page. */
+function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
+  return (
+    <div className="flex min-h-dvh flex-col px-4 text-[13px] leading-5 sm:px-8">
+      <header className="flex h-16 items-center justify-end">
+        <Account />
+      </header>
+      <main className="flex flex-1 flex-col items-center justify-center pb-[12vh]">
+        <h1 className="flex flex-col items-center gap-3">
+          <span className="text-[44px] leading-none font-[640] tracking-[-0.03em]">Kirby</span>
+          <span className="text-[15px] text-ink-3">Daily GitHub star history</span>
+        </h1>
+        <div className="mt-9 w-full max-w-[560px]">
+          <AddRepo onAdd={onAdd} large />
+        </div>
+        <p className="mt-5 text-center text-ink-3">
+          Try{" "}
+          {EXAMPLES.map((repos, i) => (
+            <span key={repos.join()}>
+              {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
+              <button
+                type="button"
+                onClick={() => onAdd(repos)}
+                className="cursor-pointer text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
+              >
+                {repos.join(" vs. ")}
+              </button>
+            </span>
+          ))}
+        </p>
+      </main>
+      <footer className="pb-6">
+        <Footnote className="text-center" />
+      </footer>
+    </div>
+  );
+}
 
 /** A short-lived label: `flash()` shows it for two seconds. */
 const useFlash = () => {
@@ -181,6 +218,10 @@ export function App() {
     </dl>
   );
 
+  if (entries.length === 0) {
+    return <Landing onAdd={handleAdd} />;
+  }
+
   return (
     <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-11 lg:pr-10 lg:pb-11 lg:pl-12">
       {/* The column stretches to the chart's height, so its foot ends level with the year labels. */}
@@ -198,19 +239,11 @@ export function App() {
         </header>
 
         <div className="mt-4 lg:mt-6">
-          <AddRepo
-            onAdd={handleAdd}
-            full={entries.length >= MAX_REPOS}
-            autoFocus={entries.length === 0}
-          />
+          <AddRepo onAdd={handleAdd} full={entries.length >= MAX_REPOS} />
         </div>
 
         <div className="mt-3 lg:mt-4">
-          {entries.length === 0 ? (
-            <TryList examples={EXAMPLES} onPick={handleAdd} />
-          ) : (
-            <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
-          )}
+          <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
         </div>
 
         {settings}
@@ -236,17 +269,8 @@ export function App() {
             />
           </div>
         ) : (
-          <p
-            className={cx(
-              "items-center justify-center text-ink-3 lg:flex lg:h-[500px]",
-              entries.length > 0 ? "flex h-[300px]" : "hidden",
-            )}
-          >
-            {entries.length === 0
-              ? "Add a repo to chart its stars."
-              : loading
-                ? "Loading star history…"
-                : "None of these repos loaded."}
+          <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[500px]">
+            {loading ? "Loading star history…" : "None of these repos loaded."}
           </p>
         )}
         <Footnote className="mt-4 lg:hidden" />
