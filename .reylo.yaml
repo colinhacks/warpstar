@@ -1,0 +1,5 @@
+# The development database Reylo types queries against and makes shadow databases on. Production is
+# the Kyberbase box, reached with --url "$DATABASE_URL" (AGENTS.md).
+direct_url: ${KIRBY_DEV_DATABASE_URL:-postgres://postgres@127.0.0.1:54329/kirby}
+# Where shadow databases are made: the box's credential opens only its own database.
+shadow_url: ${KIRBY_SHADOW_URL:-postgres://postgres@127.0.0.1:54329/postgres}

@@ -1,5 +1,5 @@
 // Runs _db.ts's real SQL on a throwaway Postgres, started from the `initdb` and `pg_ctl` on PATH
-// (Homebrew's `postgresql`), with `db/schema.sql` applied. Skipped where there are none.
+// (Homebrew's `postgresql`), with Reylo's migrations deployed. Skipped where there are none.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -27,10 +27,20 @@ const freePort = () =>
     });
   });
 
-const repo = (fullName: string, stars: number, fetchedAt = 1_700_000_000_000) =>
-  ({ meta: { fullName, stars }, history: [], fetchedAt }) as unknown as RepoData;
+const repo = (fullName: string, stars: number, fetchedAt = 1_700_000_000_000): RepoData => ({
+  meta: {
+    fullName,
+    description: null,
+    stars,
+    avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+    htmlUrl: `https://github.com/${fullName}`,
+    createdAt: "2020-03-08T13:01:28.000000Z",
+  },
+  history: { start: 18_329, daily: [3, 0, 12] },
+  fetchedAt,
+});
 
-describe.skipIf(!has("initdb") || !has("pg_ctl") || !has("psql"))("_db on Postgres", () => {
+describe.skipIf(!has("initdb") || !has("pg_ctl"))("_db on Postgres", () => {
   const dir = mkdtempSync(join(tmpdir(), "kirby-db-"));
   const data = join(dir, "data");
   let db: typeof import("./_db");
@@ -51,10 +61,12 @@ describe.skipIf(!has("initdb") || !has("pg_ctl") || !has("psql"))("_db on Postgr
       `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off`,
     ]);
     const url = `postgres://postgres@127.0.0.1:${port}/postgres?sslmode=disable`;
-    execFileSync("psql", [url, "-q", "-v", "ON_ERROR_STOP=1", "-f", "db/schema.sql"]);
+    execFileSync("node_modules/.bin/reylo", ["migrate", "deploy", "--url", url], {
+      stdio: "ignore",
+    });
     process.env.DATABASE_URL = url;
     db = await import("./_db");
-  }, 30_000);
+  }, 120_000);
 
   afterAll(() => {
     execFileSync("pg_ctl", ["stop", "-D", data, "-m", "immediate"], { stdio: "ignore" });
@@ -63,8 +75,10 @@ describe.skipIf(!has("initdb") || !has("pg_ctl") || !has("psql"))("_db on Postgr
 
   test("stores a history and reads it back", async () => {
     expect(await db.readRepo("colinhacks/zod")).toBeNull();
-    await db.writeRepo("colinhacks/zod", repo("colinhacks/zod", 40_000));
-    expect((await db.readRepo("colinhacks/zod"))?.meta.stars).toBe(40_000);
+    const zod = repo("colinhacks/zod", 40_000);
+    zod.meta.description = "TypeScript-first schema validation";
+    await db.writeRepo("colinhacks/zod", zod);
+    expect(await db.readRepo("colinhacks/zod")).toEqual(zod);
 
     await db.writeRepo("colinhacks/zod", repo("colinhacks/zod", 41_000, 1_800_000_000_000));
     const stored = await db.readRepo("colinhacks/zod");
