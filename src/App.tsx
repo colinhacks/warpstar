@@ -45,15 +45,22 @@ const useYourRepos = () => {
   return loaded?.login === login ? loaded.repos : null;
 };
 
+/** Sign-in, in the page's top right corner: the same place on the landing page and beside the chart. */
+function TopBar() {
+  return (
+    <header className="flex h-16 items-center justify-end">
+      <Account />
+    </header>
+  );
+}
+
 /** The page before anything is on the chart: one big field in the middle, like a search page. */
 function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const yours = useYourRepos();
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   return (
     <div className="flex min-h-dvh flex-col px-4 text-[13px] leading-5 sm:px-8">
-      <header className="flex h-16 items-center justify-end">
-        <Account />
-      </header>
+      <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[12vh]">
         <h1 className="flex flex-col items-center gap-3">
           <span className="flex items-center gap-3 text-[44px] leading-none font-[640] tracking-[-0.03em]">
@@ -256,61 +263,66 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-11 lg:pr-10 lg:pb-11 lg:pl-12">
-      {/* The column stretches to the chart's height, so its foot ends level with the year labels. */}
-      <aside className="flex flex-col lg:pb-2">
-        <header className="flex h-7 items-center justify-between lg:mt-1.5 lg:h-5">
-          <h1 className="flex items-center">
-            <a
-              href="/"
-              className="inline-flex items-center gap-1.5 text-base leading-5 font-[640] tracking-[-0.015em]"
-            >
-              <LogoMark className="size-5 shrink-0" />
-              Kirby
-            </a>
-          </h1>
-          <div className="lg:hidden">
-            <Account compact />
+    <>
+      {/* A phone has its own sign-in in the sidebar's header. */}
+      <div className="px-8 text-[13px] leading-5 max-lg:hidden">
+        <TopBar />
+      </div>
+      <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-0 lg:pr-10 lg:pb-11 lg:pl-12">
+        {/* The column stretches to the chart's height, so its foot ends level with the year labels. */}
+        <aside className="flex flex-col lg:pb-2">
+          <header className="flex h-7 items-center justify-between lg:mt-1.5 lg:h-5">
+            <h1 className="flex items-center">
+              <a
+                href="/"
+                className="inline-flex items-center gap-1.5 text-base leading-5 font-[640] tracking-[-0.015em]"
+              >
+                <LogoMark className="size-5 shrink-0" />
+                Kirby
+              </a>
+            </h1>
+            <div className="lg:hidden">
+              <Account compact />
+            </div>
+          </header>
+
+          <div className="mt-4 lg:mt-6">
+            <AddRepo onAdd={handleAdd} full={entries.length >= MAX_REPOS} />
           </div>
-        </header>
 
-        <div className="mt-4 lg:mt-6">
-          <AddRepo onAdd={handleAdd} full={entries.length >= MAX_REPOS} />
-        </div>
-
-        <div className="mt-3 lg:mt-4">
-          <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
-        </div>
-
-        {settings}
-
-        <div className="mt-auto hidden pt-6 lg:block">
-          <Account />
-          <Footnote className="mt-2" />
-        </div>
-      </aside>
-
-      <main className="mt-5 lg:mt-0">
-        {ready.length > 0 ? (
-          <div className={cx("transition-opacity", loading && "opacity-70")}>
-            <StarChart
-              series={series}
-              scale={view.scale}
-              align={view.align}
-              domain={domain}
-              zoomed={zoomed}
-              onZoom={onZoom}
-              onReset={onReset}
-              svgRef={svgRef}
-            />
+          <div className="mt-3 lg:mt-4">
+            <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
           </div>
-        ) : (
-          <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[500px]">
-            {loading ? "Loading star history…" : "None of these repos loaded."}
-          </p>
-        )}
-        <Footnote className="mt-4 lg:hidden" />
-      </main>
-    </div>
+
+          {settings}
+
+          <div className="mt-auto hidden pt-6 lg:block">
+            <Footnote />
+          </div>
+        </aside>
+
+        <main className="mt-5 lg:mt-0">
+          {ready.length > 0 ? (
+            <div className={cx("transition-opacity", loading && "opacity-70")}>
+              <StarChart
+                series={series}
+                scale={view.scale}
+                align={view.align}
+                domain={domain}
+                zoomed={zoomed}
+                onZoom={onZoom}
+                onReset={onReset}
+                svgRef={svgRef}
+              />
+            </div>
+          ) : (
+            <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[500px]">
+              {loading ? "Loading star history…" : "None of these repos loaded."}
+            </p>
+          )}
+          <Footnote className="mt-4 lg:hidden" />
+        </main>
+      </div>
+    </>
   );
 }
