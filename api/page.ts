@@ -46,19 +46,33 @@ export const injectTags = (html: string, view: View, origin: string) =>
 
 let template: string | null = null;
 
-/** The built `/index.html`, fetched once per instance. A preview's protection cookie goes along. */
+export const isAppPage = (html: string) =>
+  html.includes("</head>") && html.includes('<div id="root">') && html.includes("<title>Kirby");
+
+/** Passes a protected preview's checks: the visitor's sign-in cookie, or an automation bypass. */
+const FORWARDED = ["cookie", "x-vercel-protection-bypass"];
+
+/**
+ * The built `/index.html`, fetched once per instance. Only the app's own page is kept: a protected
+ * preview answers a request without its pass with Vercel's sign-in page, and a 200.
+ */
 const loadTemplate = async (request: Request, origin: string) => {
   if (template) {
     return template;
   }
   try {
-    const cookie = request.headers.get("cookie");
+    const headers = Object.fromEntries(
+      FORWARDED.flatMap((name) => {
+        const value = request.headers.get(name);
+        return value ? [[name, value]] : [];
+      }),
+    );
     const response = await fetch(`${origin}/index.html`, {
-      headers: cookie ? { cookie } : {},
+      headers,
       signal: AbortSignal.timeout(3000),
     });
     const html = await response.text();
-    if (response.ok && html.includes("</head>")) {
+    if (response.ok && isAppPage(html)) {
       template = html;
     }
     return template;

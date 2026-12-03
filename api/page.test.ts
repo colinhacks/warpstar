@@ -103,6 +103,21 @@ describe("GET /api/page", () => {
     expect(init?.headers).toEqual({ cookie: "_vercel_jwt=abc" });
   });
 
+  it("passes a preview's bypass along, and won't keep a sign-in page served in its place", async () => {
+    const signIn =
+      "<!doctype html><html><head><title>Login – Vercel</title></head><body></body></html>";
+    const fetcher = stubPage(() => new Response(signIn));
+    const first = await page("?repos=colinhacks/zod", {
+      headers: { "x-vercel-protection-bypass": "secret" },
+    });
+    expect(fetcher.mock.calls[0]![1]?.headers).toEqual({ "x-vercel-protection-bypass": "secret" });
+    expect(first.html).not.toContain("Login");
+    expect(first.response.headers.get("cache-control")).toBe("no-store");
+    fetcher.mockImplementation(async () => new Response(BUILT));
+    const second = await page("?repos=colinhacks/zod");
+    expect(second.html).toContain("/assets/index-abc123.js");
+  });
+
   it("still serves the tags when the page won't load, and sends a browser on to it", async () => {
     stubPage(() => new Response("Unauthorized", { status: 401 }));
     const { response, html } = await page("?repos=colinhacks/zod");
