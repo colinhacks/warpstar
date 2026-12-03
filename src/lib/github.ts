@@ -286,8 +286,14 @@ export const fetchRepoData = async (
 interface SuggestionsResponse {
   data?: {
     viewer: {
-      pinnedItems: { nodes: Array<{ nameWithOwner?: string; isPrivate?: boolean } | null> };
-      repositories: { nodes: Array<{ nameWithOwner: string } | null> };
+      pinnedItems: {
+        nodes: Array<{
+          nameWithOwner?: string;
+          isPrivate?: boolean;
+          stargazerCount?: number;
+        } | null>;
+      };
+      repositories: { nodes: Array<{ nameWithOwner: string; stargazerCount?: number } | null> };
     } | null;
   };
   errors?: Array<{ message: string }>;
@@ -295,23 +301,32 @@ interface SuggestionsResponse {
 
 const SUGGESTIONS_QUERY = `{
   viewer {
-    pinnedItems(first: 6, types: REPOSITORY) { nodes { ... on Repository { nameWithOwner isPrivate } } }
-    repositories(first: 6, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) { nodes { nameWithOwner } }
+    pinnedItems(first: 6, types: REPOSITORY) { nodes { ... on Repository { nameWithOwner isPrivate stargazerCount } } }
+    repositories(first: 6, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) { nodes { nameWithOwner stargazerCount } }
   }
 }`;
 
+/** A repo to offer, with its star count. */
+export interface SuggestedRepo {
+  fullName: string;
+  stars: number;
+}
+
 /** Pinned repos first, then owned ones, public only, without repeats, at most `limit`. */
-export const pickSuggestions = (response: SuggestionsResponse, limit = 6): string[] => {
+export const pickSuggestions = (response: SuggestionsResponse, limit = 6): SuggestedRepo[] => {
   const viewer = response.data?.viewer;
   if (!viewer) {
     return [];
   }
-  const names = [
+  const repos = [
     ...viewer.pinnedItems.nodes.filter((n) => n?.nameWithOwner && n.isPrivate === false),
     ...viewer.repositories.nodes,
-  ].flatMap((n) => (n?.nameWithOwner ? [n.nameWithOwner] : []));
-  return names
-    .filter((name, i) => names.findIndex((o) => o.toLowerCase() === name.toLowerCase()) === i)
+  ].flatMap((n) =>
+    n?.nameWithOwner ? [{ fullName: n.nameWithOwner, stars: n.stargazerCount ?? 0 }] : [],
+  );
+  const key = (repo: SuggestedRepo) => repo.fullName.toLowerCase();
+  return repos
+    .filter((repo, i) => repos.findIndex((other) => key(other) === key(repo)) === i)
     .slice(0, limit);
 };
 
@@ -322,7 +337,7 @@ export const pickSuggestions = (response: SuggestionsResponse, limit = 6): strin
 export const fetchSuggestedRepos = async (
   token: string,
   options: Pick<FetchRepoOptions, "fetch" | "signal"> = {},
-): Promise<string[]> => {
+): Promise<SuggestedRepo[]> => {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const response = await doFetch("https://api.github.com/graphql", {
     method: "POST",

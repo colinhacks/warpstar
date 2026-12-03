@@ -170,15 +170,15 @@ describe("pickSuggestions", () => {
         viewer: {
           pinnedItems: {
             nodes: [
-              { nameWithOwner: "colinhacks/zod", isPrivate: false },
+              { nameWithOwner: "colinhacks/zod", isPrivate: false, stargazerCount: 44_578 },
               { nameWithOwner: "colinhacks/secret", isPrivate: true },
               {},
-              { nameWithOwner: "trpc/trpc", isPrivate: false },
+              { nameWithOwner: "trpc/trpc", isPrivate: false, stargazerCount: 39_000 },
             ],
           },
           repositories: {
             nodes: [
-              { nameWithOwner: "colinhacks/Zod" },
+              { nameWithOwner: "colinhacks/Zod", stargazerCount: 44_578 },
               { nameWithOwner: "colinhacks/zshy" },
               null,
             ],
@@ -186,8 +186,15 @@ describe("pickSuggestions", () => {
         },
       },
     };
-    expect(pickSuggestions(response)).toEqual(["colinhacks/zod", "trpc/trpc", "colinhacks/zshy"]);
-    expect(pickSuggestions(response, 2)).toEqual(["colinhacks/zod", "trpc/trpc"]);
+    expect(pickSuggestions(response)).toEqual([
+      { fullName: "colinhacks/zod", stars: 44_578 },
+      { fullName: "trpc/trpc", stars: 39_000 },
+      { fullName: "colinhacks/zshy", stars: 0 },
+    ]);
+    expect(pickSuggestions(response, 2).map((r) => r.fullName)).toEqual([
+      "colinhacks/zod",
+      "trpc/trpc",
+    ]);
   });
 
   it("returns nothing when GitHub answered with errors", () => {
@@ -202,12 +209,14 @@ describe("fetchSuggestedRepos", () => {
         data: {
           viewer: {
             pinnedItems: { nodes: [] },
-            repositories: { nodes: [{ nameWithOwner: "a/b" }] },
+            repositories: { nodes: [{ nameWithOwner: "a/b", stargazerCount: 5 }] },
           },
         },
       }),
     );
-    await expect(fetchSuggestedRepos("tok", { fetch })).resolves.toEqual(["a/b"]);
+    await expect(fetchSuggestedRepos("tok", { fetch })).resolves.toEqual([
+      { fullName: "a/b", stars: 5 },
+    ]);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.github.com/graphql");
     expect(init.method).toBe("POST");

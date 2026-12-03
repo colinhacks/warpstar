@@ -16,24 +16,29 @@ import {
   Setting,
   TextAction,
 } from "./components/Sidebar";
+import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
-import { cx, DownloadIcon, LinkIcon, LogoMark } from "./components/ui";
+import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
-import { formatRange } from "./lib/format";
-import { fetchSuggestedRepos, type RepoData } from "./lib/github";
+import { formatCompact, formatFull, formatRange } from "./lib/format";
+import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain } from "./lib/chart";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
 
-const EXAMPLES = ["colinhacks/zod", "vercel/next.js", "oven-sh/bun"];
+const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
+  { fullName: "facebook/react", stars: null },
+  { fullName: "vercel/next.js", stars: null },
+  { fullName: "colinhacks/zod", stars: null },
+];
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
 
 /** A signed-in visitor's pinned and most-starred repos: null while they load, [] when signed out. */
 const useYourRepos = () => {
   const login = useSyncExternalStore(subscribe, getSession)?.login ?? null;
-  const [loaded, setLoaded] = useState<{ login: string; repos: string[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ login: string; repos: SuggestedRepo[] } | null>(null);
   useEffect(() => {
     if (!login) {
       return;
@@ -54,11 +59,64 @@ const useYourRepos = () => {
 };
 
 /** Sign-in, in the page's top right corner: the same place on the landing page and beside the chart. */
-function TopBar() {
+function TopBar({ className }: { className?: string }) {
   return (
-    <header className="flex h-16 items-center justify-end">
+    <header className={cx("absolute top-0 right-4 flex h-16 items-center sm:right-8", className)}>
       <Account />
     </header>
+  );
+}
+
+/** The font credit its licence asks for, in the page's bottom left corner. */
+function Credit({ className }: { className?: string }) {
+  return <Footnote className={cx("absolute bottom-5 left-4 sm:left-8", className)} />;
+}
+
+/**
+ * Repos to chart in one click, as chips: the owner's avatar, the name, and the stars when known.
+ * github.com/<owner>.png is an org's or a user's avatar alike.
+ */
+function RepoChips({
+  repos,
+  onAdd,
+}: {
+  repos: Array<{ fullName: string; stars: number | null }>;
+  onAdd: (names: string[]) => void;
+}) {
+  return (
+    <>
+      {repos.map((repo) => {
+        const slash = repo.fullName.indexOf("/");
+        return (
+          <li key={repo.fullName}>
+            <button
+              type="button"
+              onClick={() => onAdd([repo.fullName])}
+              title={
+                repo.stars === null
+                  ? repo.fullName
+                  : `${repo.fullName}, ${formatFull(repo.stars)} stars`
+              }
+              className="flex h-8 cursor-pointer items-center rounded-lg bg-fill px-2.5 hover:bg-fill-2"
+            >
+              <img
+                src={`https://github.com/${repo.fullName.slice(0, slash)}.png?size=32`}
+                alt=""
+                className="mr-2 size-4 shrink-0 translate-y-[0.3px] rounded-[4px] bg-fill outline-1 -outline-offset-1 outline-fill-2"
+              />
+              <span className="text-ink-3">{repo.fullName.slice(0, slash + 1)}</span>
+              {repo.fullName.slice(slash + 1)}
+              {repo.stars !== null && (
+                <span className="ml-2 flex items-center gap-0.5 text-ink-3">
+                  <StarIcon className="size-3 translate-y-[0.8px]" />
+                  <span className="tabular">{formatCompact(repo.stars)}</span>
+                </span>
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </>
   );
 }
 
@@ -66,10 +124,11 @@ function TopBar() {
 function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const yours = useYourRepos();
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
+  const add = (names: string[]) => void onAdd(names);
   return (
-    <div className="flex min-h-dvh flex-col px-4 text-[13px] leading-5 sm:px-8">
+    <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-14 text-[13px] leading-5 sm:px-8">
       <TopBar />
-      <main className="flex flex-1 flex-col items-center justify-center pb-[12vh]">
+      <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
         <h1 className="flex flex-col items-center gap-3">
           <span className="flex items-center gap-3 text-[44px] leading-none font-[640] tracking-[-0.03em]">
             <LogoMark className="size-11 shrink-0" />
@@ -80,30 +139,32 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
         <div className="mt-9 w-full max-w-[560px]">
           <AddRepo onAdd={onAdd} large />
         </div>
-        {/* Holds its line while a signed-in visitor's own repos load, so the page doesn't jump. */}
-        <p className="mt-5 min-h-5 max-w-[560px] text-center text-ink-3">
+        {/* Holds its rows while a signed-in visitor's own repos load, so the page doesn't jump. */}
+        <div className="mt-5 min-h-[72px] w-full max-w-[560px]">
           {repos && (
             <>
-              {repos === yours ? "Your repos:" : "Try"}{" "}
-              {repos.map((repo, i) => (
-                <span key={repo}>
-                  {i > 0 && (repos === EXAMPLES && i === repos.length - 1 ? " or " : ", ")}
-                  <button
-                    type="button"
-                    onClick={() => onAdd([repo])}
-                    className="cursor-pointer text-ink-2 decoration-ink-4 underline-offset-3 hover:text-ink hover:underline"
-                  >
-                    {repo}
-                  </button>
-                </span>
-              ))}
+              <p className="mb-2.5 text-center text-ink-3">
+                {repos === yours ? "Your repos" : "Try one"}
+              </p>
+              <ul className="flex flex-wrap justify-center gap-2">
+                <RepoChips repos={repos} onAdd={add} />
+                {repos === yours && repos.length > 1 && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => add(repos.slice(0, MAX_REPOS).map((r) => r.fullName))}
+                      className="h-8 cursor-pointer px-1.5 text-ink-2 hover:text-ink"
+                    >
+                      Compare them all
+                    </button>
+                  </li>
+                )}
+              </ul>
             </>
           )}
-        </p>
+        </div>
       </main>
-      <footer className="pb-6">
-        <Footnote className="text-center" />
-      </footer>
+      <Credit />
     </div>
   );
 }
@@ -116,48 +177,46 @@ interface ChartAction {
   onClick: () => void;
 }
 
-/**
- * Under the chart: the zoomed range and its reset, or how to zoom (a mouse drag, so not on a phone),
- * and the exports.
- */
-function ChartBar({
-  range,
-  onReset,
-  actions,
-}: {
-  range: string | null;
-  onReset: () => void;
-  actions: ChartAction[];
-}) {
+/** Under the chart's middle: the zoomed range and its reset, or how to zoom (a mouse drag, so not on a phone). */
+function ZoomHint({ range, onReset }: { range: string | null; onReset: () => void }) {
   return (
-    <div className="mt-3 flex h-7 items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
-        {range ? (
-          <>
-            <span>{range}</span>
-            <TextAction onClick={onReset}>Reset zoom</TextAction>
-          </>
-        ) : (
-          <span className="text-ink-3 max-lg:hidden">Drag across the chart to zoom in</span>
-        )}
-      </div>
-      <div className="flex gap-4">
-        {actions.map((action) => (
-          <button
-            key={action.title}
-            type="button"
-            title={action.title}
-            onClick={action.onClick}
-            className={cx(
-              "flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-ink-2 hover:text-ink",
-              action.className,
-            )}
-          >
-            {action.icon}
-            {action.label}
-          </button>
-        ))}
-      </div>
+    <div
+      className={cx(
+        "mt-3 flex h-7 items-center justify-center gap-2.5 whitespace-nowrap",
+        !range && "max-lg:hidden",
+      )}
+    >
+      {range ? (
+        <>
+          <span>{range}</span>
+          <TextAction onClick={onReset}>Reset zoom</TextAction>
+        </>
+      ) : (
+        <span className="text-ink-3">Drag across the chart to zoom in</span>
+      )}
+    </div>
+  );
+}
+
+/** The chart's exports: a column beside it, or a row under it on a phone. */
+function Exports({ actions, className }: { actions: ChartAction[]; className?: string }) {
+  return (
+    <div className={cx("flex gap-4 lg:flex-col lg:items-start lg:gap-0", className)}>
+      {actions.map((action) => (
+        <button
+          key={action.title}
+          type="button"
+          title={action.title}
+          onClick={action.onClick}
+          className={cx(
+            "flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap text-ink-2 hover:text-ink",
+            action.className,
+          )}
+        >
+          {action.icon}
+          {action.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -294,16 +353,38 @@ export function App() {
     return <Landing onAdd={handleAdd} />;
   }
 
+  const actions: ChartAction[] = [
+    {
+      icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
+      label: imageFailed ? "Couldn't save" : "PNG",
+      title: "Download the chart as an image",
+      className: cx(imageFailed && "text-danger"),
+      onClick: saveImage,
+    },
+    {
+      icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
+      label: "CSV",
+      title: "Download each repo's daily star counts",
+      onClick: () => downloadCsv(data),
+    },
+    {
+      icon: <LinkIcon className="size-3.5 translate-y-[0.3px]" />,
+      label: copied ? "Copied" : "Copy link",
+      title: "Copy a link to this chart",
+      className: cx(copied && "text-ink"),
+      onClick: copyLink,
+    },
+  ];
+
+  // Three columns, the sidebar and the exports as wide as each other, so the chart sits in the
+  // page's middle; the whole block sits in the middle of the window too. A phone stacks them.
   return (
-    <>
+    <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
-      <div className="px-8 text-[13px] leading-5 max-lg:hidden">
-        <TopBar />
-      </div>
-      <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-0 lg:pr-10 lg:pb-11 lg:pl-12">
-        {/* The column stretches to the chart's height, so its foot sits on the row under the chart. */}
-        <aside className="flex flex-col lg:pb-1.5">
-          <header className="flex h-7 items-center justify-between lg:mt-1.5 lg:h-5">
+      <TopBar className="max-lg:hidden" />
+      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 pb-7 lg:grid lg:grid-cols-[248px_minmax(0,1fr)_248px] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
+        <aside>
+          <header className="flex h-7 items-center justify-between lg:h-5">
             <h1 className="flex items-center">
               <a
                 href="/"
@@ -327,10 +408,6 @@ export function App() {
           </div>
 
           {settings}
-
-          <div className="mt-auto hidden pt-6 lg:block">
-            <Footnote />
-          </div>
         </aside>
 
         <main className="mt-5 lg:mt-0">
@@ -346,41 +423,25 @@ export function App() {
                 onReset={onReset}
                 svgRef={svgRef}
               />
-              <ChartBar
+              <ZoomHint
                 range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
                 onReset={onReset}
-                actions={[
-                  {
-                    icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
-                    label: imageFailed ? "Couldn't save" : "PNG",
-                    title: "Download the chart as an image",
-                    className: cx(imageFailed && "text-danger"),
-                    onClick: saveImage,
-                  },
-                  {
-                    icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
-                    label: "CSV",
-                    title: "Download each repo's daily star counts",
-                    onClick: () => downloadCsv(data),
-                  },
-                  {
-                    icon: <LinkIcon className="size-3.5 translate-y-[0.3px]" />,
-                    label: copied ? "Copied" : "Copy link",
-                    title: "Copy a link to this chart",
-                    className: cx(copied && "text-ink"),
-                    onClick: copyLink,
-                  },
-                ]}
               />
+              <Exports actions={actions} className="mt-3 justify-end lg:hidden" />
             </div>
+          ) : loading ? (
+            <ChartLoader />
           ) : (
-            <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[500px]">
-              {loading ? "Loading star history…" : "None of these repos loaded."}
+            <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[486px]">
+              None of these repos loaded.
             </p>
           )}
-          <Footnote className="mt-4 lg:hidden" />
+          <Footnote className="mt-6 lg:hidden" />
         </main>
+
+        {ready.length > 0 && <Exports actions={actions} className="max-lg:hidden" />}
       </div>
-    </>
+      <Credit className="max-lg:hidden" />
+    </div>
   );
 }
