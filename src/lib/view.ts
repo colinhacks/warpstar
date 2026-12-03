@@ -1,4 +1,4 @@
-import { DAY_MS, parseRepoInput } from "./github";
+import { DAY_MS, parseRepoInput } from "./github.js";
 
 export interface View {
   repos: string[];

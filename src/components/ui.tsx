@@ -1,38 +1,7 @@
-import { useId } from "react";
+export { LogoMark } from "./LogoMark";
 
 export const cx = (...classes: Array<string | false | null | undefined>) =>
   classes.filter(Boolean).join(" ");
-
-/** Yellow star on a pink tile (matches `public/favicon.svg`). */
-export function LogoMark({ className }: { className?: string }) {
-  const id = useId();
-  const tileId = `${id}-tile`;
-  const starId = `${id}-star`;
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={tileId} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ff68aa" />
-          <stop offset="1" stopColor="#dc5290" />
-        </linearGradient>
-        <linearGradient id={starId} x1="20" y1="10" x2="44" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffe761" />
-          <stop offset="1" stopColor="#f2c418" />
-        </linearGradient>
-      </defs>
-      <rect x="3" y="3" width="58" height="58" rx="16" fill={`url(#${tileId})`} />
-      <path
-        d="M32.55,15.7 Q34.35,12.82 35.52,16.02 L38.77,24.9 Q39.49,26.88 41.53,27.39 L50.71,29.69 Q54.01,30.52 51.33,32.62 L43.88,38.46 Q42.23,39.76 42.37,41.85 L43.02,51.29 Q43.25,54.69 40.43,52.79 L32.57,47.51 Q30.83,46.34 28.88,47.12 L20.1,50.65 Q16.94,51.92 17.88,48.65 L20.47,39.55 Q21.04,37.53 19.7,35.92 L13.63,28.66 Q11.45,26.05 14.84,25.92 L24.3,25.58 Q26.4,25.5 27.52,23.72 Z"
-        fill="#b5336f"
-        opacity="0.34"
-      />
-      <path
-        d="M32.55,13 Q34.35,10.12 35.52,13.32 L38.77,22.2 Q39.49,24.18 41.53,24.69 L50.71,26.99 Q54.01,27.82 51.33,29.92 L43.88,35.76 Q42.23,37.06 42.37,39.15 L43.02,48.59 Q43.25,51.99 40.43,50.09 L32.57,44.81 Q30.83,43.64 28.88,44.42 L20.1,47.95 Q16.94,49.22 17.88,45.95 L20.47,36.85 Q21.04,34.83 19.7,33.22 L13.63,25.96 Q11.45,23.35 14.84,23.22 L24.3,22.88 Q26.4,22.8 27.52,21.02 Z"
-        fill={`url(#${starId})`}
-      />
-    </svg>
-  );
-}
 
 export function GitHubMark({ className }: { className?: string }) {
   return (

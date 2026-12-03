@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "pnpm build && node scripts/migrate.ts"
+  "buildCommand": "pnpm build && node scripts/migrate.ts",
+  "functions": {
+    "api/og.ts": { "includeFiles": "api/_fonts/**" }
+  },
+  "routes": [{ "src": "/", "has": [{ "type": "query", "key": "repos" }], "dest": "/api/page" }]
 }

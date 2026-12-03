@@ -1,4 +1,4 @@
-import type { StarHistory } from "./github";
+import type { StarHistory } from "./github.js";
 
 export const lastDay = (history: StarHistory) => history.start + history.daily.length - 1;
 

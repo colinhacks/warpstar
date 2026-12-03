@@ -1,4 +1,4 @@
-import { DAY_MS } from "./github";
+import { DAY_MS } from "./github.js";
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat("en-US");

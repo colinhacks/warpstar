@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The page as Vite builds it: index.html with its script swapped for the bundle.
+const BUILT = readFileSync("index.html", "utf8").replace(
+  '<script type="module" src="/src/main.tsx"></script>',
+  '<script type="module" crossorigin src="/assets/index-abc123.js"></script>',
+);
+
+let GET: typeof import("./page").GET;
+
+beforeEach(async () => {
+  // A fresh module each time: it keeps the page it fetched.
+  vi.resetModules();
+  ({ GET } = await import("./page"));
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+const stubPage = (response: () => Response) => {
+  const fetcher = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => response());
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+};
+
+const page = async (query: string, init?: RequestInit) => {
+  const response = await GET(new Request(`https://kirby.variadic.sh/api/page${query}`, init));
+  return { response, html: await response.text() };
+};
+
+/** Each value a tag carries, unescaped. */
+const content = (html: string, key: string) =>
+  [...html.matchAll(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`, "g"))].map(
+    (m) => m[1]!.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))),
+  );
+
+describe("GET /api/page", () => {
+  it("tags the page with the view's chart and repos", async () => {
+    stubPage(() => new Response(BUILT));
+    const { response, html } = await page(
+      "?repos=colinhacks/zod,vercel/swr&scale=log&align=age&range=10..400",
+    );
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("vercel-cdn-cache-control")).toBe("max-age=86400");
+    const query = "?repos=colinhacks/zod,vercel/swr&scale=log&align=age&range=10..400";
+    expect(content(html, "og:image")).toEqual([`https://kirby.variadic.sh/api/og${query}`]);
+    expect(content(html, "twitter:image")).toEqual([`https://kirby.variadic.sh/api/og${query}`]);
+    expect(content(html, "twitter:card")).toEqual(["summary_large_image"]);
+    expect(content(html, "og:url")).toEqual([`https://kirby.variadic.sh/${query}`]);
+    expect(content(html, "og:title")).toEqual(["zod vs swr · GitHub stars"]);
+    expect(content(html, "description")).toEqual([
+      "Daily star history of colinhacks/zod and vercel/swr.",
+    ]);
+    // The rest of the page is the build's.
+    expect(html).toContain('src="/assets/index-abc123.js"');
+    expect(html).toContain("<title>Kirby · GitHub star history</title>");
+  });
+
+  it("names repos that share a name in full", async () => {
+    stubPage(() => new Response(BUILT));
+    const { html } = await page("?repos=a/zod,b/zod,c/swr");
+    expect(content(html, "og:title")).toEqual(["a/zod vs b/zod vs swr · GitHub stars"]);
+    expect(content(html, "og:description")).toEqual([
+      "Daily star history of a/zod, b/zod and c/swr.",
+    ]);
+  });
+
+  it("drops junk from the query, so nothing it carries reaches the HTML", async () => {
+    stubPage(() => new Response(BUILT));
+    const { html } = await page(
+      `?repos=${encodeURIComponent('"><script>alert(1)</script>')},colinhacks/zod&scale=${encodeURIComponent('"><b>')}&range=x..y`,
+    );
+    expect(html).not.toContain("alert");
+    expect(html).not.toContain("<b>");
+    expect(content(html, "og:image")).toEqual([
+      "https://kirby.variadic.sh/api/og?repos=colinhacks/zod",
+    ]);
+  });
+
+  it("escapes what it writes", async () => {
+    const { shareTags } = await import("./page");
+    const tags = shareTags(
+      { repos: ['a"b/<c>&d'], scale: "linear", align: "date", range: null },
+      "https://x.test",
+    );
+    expect(tags).not.toMatch(/<c>|"b|&d/);
+    expect(tags).toContain("&#60;c&#62;&#38;d");
+  });
+
+  it("serves the page untouched for a query with no repos", async () => {
+    stubPage(() => new Response(BUILT));
+    const { html } = await page("?repos=nope");
+    expect(html).toBe(BUILT);
+  });
+
+  it("fetches the page once, sending the visitor's cookie along", async () => {
+    const fetcher = stubPage(() => new Response(BUILT));
+    await page("?repos=colinhacks/zod", { headers: { cookie: "_vercel_jwt=abc" } });
+    await page("?repos=vercel/swr");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(String(url)).toBe("https://kirby.variadic.sh/index.html");
+    expect(init?.headers).toEqual({ cookie: "_vercel_jwt=abc" });
+  });
+
+  it("still serves the tags when the page won't load, and sends a browser on to it", async () => {
+    stubPage(() => new Response("Unauthorized", { status: 401 }));
+    const { response, html } = await page("?repos=colinhacks/zod");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(content(html, "og:image")).toEqual([
+      "https://kirby.variadic.sh/api/og?repos=colinhacks/zod",
+    ]);
+    expect(html).toContain('location.replace("/index.html?repos=colinhacks/zod")');
+  });
+});
