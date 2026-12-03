@@ -8,8 +8,11 @@ import type { RepoData } from "../src/lib/github.js";
 import { databaseUrl } from "./_database-url.js";
 import * as sql from "./_queries.js";
 
-/** How long a box answer may take before Kirby goes to GitHub instead. */
-const BUDGET_MS = 1500;
+/**
+ * How long a box answer may take before Kirby goes to GitHub instead. Long enough for the box to wake
+ * a stopped database (1.4 s on Kirby's box) and connect, which a quieter site meets on most visits.
+ */
+const BUDGET_MS = 4000;
 
 let db: Postgres | null | undefined;
 
