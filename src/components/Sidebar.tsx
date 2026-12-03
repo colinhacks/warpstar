@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -12,11 +13,12 @@ import { getSession, signIn, signOut, subscribe } from "../lib/session";
 import { fetchSuggestions, suggestionQuery, withSuggestion, type Suggestion } from "../lib/suggest";
 import { MAX_REPOS } from "../lib/view";
 import { seriesColor, type RepoEntry } from "../state/useRepos";
-import { CrossIcon, cx, GitHubMark, StarIcon } from "./ui";
+import { ChevronIcon, CrossIcon, cx, GitHubMark, StarIcon } from "./ui";
 
-// The sidebar's pieces, top to bottom: the add field, the repos as the chart's legend, the
-// settings, and the account. Every row is 28px on a 13px/20px line. Marks beside a name (the key,
-// the ×) sit on its lowercase letters, about 1px under the row's centre.
+// The sidebar's pieces, top to bottom: the add field, the repos as chips that are the chart's
+// legend, and the settings; then the account, which sits in the page's top bar. Rows are 28px on a
+// 13px/20px line, the settings' 32px for their tracks. Marks beside a name (the key, the ×) sit on
+// its lowercase letters, about 1.7px under the row's centre.
 
 const quiet = "cursor-pointer text-ink-2 hover:text-ink";
 
@@ -263,10 +265,10 @@ function Swatch({ entry }: { entry: RepoEntry }) {
       ? { background: color }
       : entry.status === "loading"
         ? {
-            background: `linear-gradient(90deg, ${color} ${(entry.progress ?? 0) * 100}%, var(--ink-4) 0)`,
+            background: `conic-gradient(${color} ${(entry.progress ?? 0) * 360}deg, var(--ink-4) 0)`,
           }
-        : { boxShadow: "inset 0 0 0 1px var(--ink-4)" };
-  return <span className="h-[3px] w-3.5 translate-y-[1.1px] rounded-sm" style={style} />;
+        : { boxShadow: "inset 0 0 0 1.5px var(--ink-4)" };
+  return <span className="size-2 shrink-0 translate-y-[1.7px] rounded-full" style={style} />;
 }
 
 function Problem({
@@ -308,7 +310,11 @@ function Problem({
   );
 }
 
-/** The repos on the chart, as its legend: key, name, today's total, remove. */
+/**
+ * The repos on the chart, as its legend: a chip each, with its key, name, today's total and a remove
+ * button. A chip names the repo alone, as the chart's labels do, and its owner too when two share a
+ * name.
+ */
 export function RepoList({
   entries,
   onRemove,
@@ -320,18 +326,27 @@ export function RepoList({
   onRetry: (key: string) => void;
   onClear: () => void;
 }) {
+  const names = entries.map((e) => e.name.split("/")[1]?.toLowerCase());
   return (
     <div>
-      <ul aria-label="Repos on the chart">
-        {entries.map((entry) => {
+      <ul aria-label="Repos on the chart" className="flex flex-wrap gap-1.5">
+        {entries.map((entry, i) => {
           const [owner, name] = entry.name.split("/");
+          const shared = names.indexOf(names[i]) !== names.lastIndexOf(names[i]);
+          const stars = entry.status === "ready" ? entry.data.meta.stars : null;
           return (
             <li
               key={entry.key}
-              title={entry.status === "error" ? entry.error.message : undefined}
+              title={
+                entry.status === "error"
+                  ? entry.error.message
+                  : stars === null
+                    ? entry.name
+                    : `${entry.name}, ${formatFull(stars)} stars`
+              }
               className={cx(
-                "grid grid-cols-[14px_minmax(0,1fr)_auto_14px] items-center gap-x-2.5",
-                entry.status === "error" ? "grid-rows-[28px_auto] pb-1.5" : "h-7",
+                "flex h-7 max-w-full min-w-0 items-center rounded-md bg-fill pl-[7px]",
+                entry.status === "error" && "shadow-[inset_0_0_0_1px_var(--danger)]",
               )}
             >
               <Swatch entry={entry} />
@@ -340,48 +355,52 @@ export function RepoList({
                 target="_blank"
                 rel="noreferrer"
                 className={cx(
-                  "truncate decoration-ink-4 underline-offset-3 hover:underline",
+                  "ml-[5px] truncate decoration-ink-4 underline-offset-3 hover:underline",
                   entry.status === "ready" ? "text-ink" : "text-ink-3",
                 )}
               >
-                <span className="text-ink-3">{owner}/</span>
+                {shared && <span className="text-ink-3">{owner}/</span>}
                 {name}
               </a>
-              <span
-                className={cx(
-                  "tabular text-right",
-                  entry.status === "ready" ? "text-ink-2" : "text-ink-3",
-                )}
-              >
-                {entry.status === "ready"
-                  ? formatFull(entry.data.meta.stars)
-                  : entry.status === "loading" && entry.progress !== null
-                    ? `${Math.round(entry.progress * 100)}%`
-                    : ""}
-              </span>
+              {stars !== null ? (
+                <span className="ml-[5px] flex items-center gap-0.5 text-ink-3">
+                  <StarIcon className="size-3 translate-y-[0.85px]" />
+                  <span className="tabular">{formatCompact(stars)}</span>
+                </span>
+              ) : (
+                entry.status === "loading" &&
+                entry.progress !== null && (
+                  <span className="tabular ml-1.5 text-ink-3">
+                    {Math.round(entry.progress * 100)}%
+                  </span>
+                )
+              )}
               <button
                 type="button"
                 aria-label={`Remove ${entry.name}`}
                 title="Remove"
                 onClick={() => onRemove(entry.key)}
-                className="flex h-5 w-3.5 cursor-pointer items-center justify-center text-ink-4 hover:text-ink"
+                className="flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-r-md text-ink-3 hover:text-ink"
               >
                 <CrossIcon className="translate-y-[1.7px]" />
               </button>
-              {entry.status === "error" && (
-                <p className="col-span-2 col-start-2 row-start-2 -mt-1 text-xs leading-4 text-danger">
-                  <Problem entry={entry} onRetry={() => onRetry(entry.key)} />
-                </p>
-              )}
             </li>
           );
         })}
       </ul>
+      {entries.map(
+        (entry) =>
+          entry.status === "error" && (
+            <p key={entry.key} className="mt-1.5 text-xs leading-4 text-danger">
+              {entry.name}: <Problem entry={entry} onRetry={() => onRetry(entry.key)} />
+            </p>
+          ),
+      )}
       {entries.length > 1 && (
         <button
           type="button"
           onClick={onClear}
-          className="ml-6 block h-7 cursor-pointer text-ink-3 hover:text-ink"
+          className="mt-1 block h-7 cursor-pointer text-ink-3 hover:text-ink"
         >
           Clear all
         </button>
@@ -401,17 +420,14 @@ export function Setting({
   children: ReactNode;
 }) {
   return (
-    <div className={cx("grid h-7 grid-cols-[72px_minmax(0,1fr)] leading-7", className)}>
+    <div className={cx("grid h-8 grid-cols-[72px_minmax(0,1fr)] leading-8", className)}>
       <dt className="text-ink-3">{label}</dt>
-      <dd className="flex h-7 min-w-0 items-center gap-2.5">{children}</dd>
+      <dd className="flex h-8 min-w-0 items-center gap-2.5">{children}</dd>
     </div>
   );
 }
 
-/**
- * Two choices; the chosen one sits on a fill. The 23px pill starts 3px down the row rather than
- * centred, which would land it on half a pixel.
- */
+/** Two choices on a track; the chosen one is a raised tab. 26px tall in a 32px row. */
 export function Options<T extends string>({
   label,
   value,
@@ -424,7 +440,7 @@ export function Options<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="-ml-[7px] flex self-start pt-[3px]">
+    <div role="group" aria-label={label} className="flex rounded-[7px] bg-fill p-0.5">
       {options.map(([option, text]) => (
         <button
           key={option}
@@ -432,8 +448,10 @@ export function Options<T extends string>({
           aria-pressed={value === option}
           onClick={() => onChange(option)}
           className={cx(
-            "h-[23px] cursor-pointer rounded-[5px] px-[7px] pt-px pb-0.5 leading-5 whitespace-nowrap",
-            value === option ? "bg-fill-2 text-ink" : "text-ink-3 hover:text-ink",
+            "h-[22px] cursor-pointer rounded-[5px] px-2 leading-[22px] whitespace-nowrap",
+            value === option
+              ? "bg-page text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.1)] dark:bg-fill-2 dark:shadow-none"
+              : "text-ink-2 hover:text-ink",
           )}
         >
           {text}
@@ -459,23 +477,11 @@ export function TextAction({
   );
 }
 
-/** Sign-in, or who is signed in. `compact` is the phone header's version. */
+/** Sign-in, or who is signed in, with sign-out in a menu. `compact` is the phone header's version. */
 export function Account({ compact = false }: { compact?: boolean }) {
   const session = useSyncExternalStore(subscribe, getSession);
   if (session) {
-    return (
-      <div className={cx("flex items-center gap-2", !compact && "h-7")}>
-        <img
-          src={`${session.avatarUrl}&s=40`}
-          alt=""
-          className="size-[18px] translate-y-[0.3px] self-center rounded-full bg-fill"
-        />
-        {!compact && <span>{session.login}</span>}
-        <TextAction onClick={signOut} className={cx(!compact && "ml-auto")}>
-          Sign out
-        </TextAction>
-      </div>
-    );
+    return <AccountMenu login={session.login} avatarUrl={session.avatarUrl} compact={compact} />;
   }
   return (
     <button
@@ -489,10 +495,75 @@ export function Account({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function AccountMenu({
+  login,
+  avatarUrl,
+  compact,
+}: {
+  login: string;
+  avatarUrl: string;
+  compact: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Signed in as ${login}`}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-7 cursor-pointer items-center gap-2 text-ink-2 hover:text-ink"
+      >
+        <img
+          src={`${avatarUrl}&s=40`}
+          alt=""
+          className="size-[18px] translate-y-[0.3px] rounded-full bg-fill"
+        />
+        {!compact && <span>{login}</span>}
+        <ChevronIcon className="translate-y-[1.45px]" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-20 mt-1 min-w-36 rounded-lg bg-page bg-[linear-gradient(var(--fill),var(--fill))] p-1 shadow-[0_6px_20px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.12)]"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={signOut}
+            className="block h-7 w-full cursor-pointer rounded-[5px] px-2 text-left whitespace-nowrap hover:bg-fill"
+          >
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Footnote({ className }: { className?: string }) {
   return (
     <p className={cx("text-xs leading-[17px] text-ink-3", className)}>
-      Counts leave out removed stars. Chart lettering in{" "}
+      Chart lettering in{" "}
       <a
         href="https://github.com/ipython/xkcd-font"
         className="underline decoration-ink-4 underline-offset-2 hover:text-ink"

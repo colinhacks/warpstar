@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   Account,
   AddRepo,
@@ -9,7 +17,7 @@ import {
   TextAction,
 } from "./components/Sidebar";
 import { StarChart, type ChartSeries } from "./components/StarChart";
-import { cx, LogoMark } from "./components/ui";
+import { cx, DownloadIcon, LinkIcon, LogoMark } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
 import { formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData } from "./lib/github";
@@ -96,6 +104,60 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
       <footer className="pb-6">
         <Footnote className="text-center" />
       </footer>
+    </div>
+  );
+}
+
+interface ChartAction {
+  icon: ReactNode;
+  label: string;
+  title: string;
+  className?: string;
+  onClick: () => void;
+}
+
+/**
+ * Under the chart: the zoomed range and its reset, or how to zoom (a mouse drag, so not on a phone),
+ * and the exports.
+ */
+function ChartBar({
+  range,
+  onReset,
+  actions,
+}: {
+  range: string | null;
+  onReset: () => void;
+  actions: ChartAction[];
+}) {
+  return (
+    <div className="mt-3 flex h-7 items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
+        {range ? (
+          <>
+            <span>{range}</span>
+            <TextAction onClick={onReset}>Reset zoom</TextAction>
+          </>
+        ) : (
+          <span className="text-ink-3 max-lg:hidden">Drag across the chart to zoom in</span>
+        )}
+      </div>
+      <div className="flex gap-4">
+        {actions.map((action) => (
+          <button
+            key={action.title}
+            type="button"
+            title={action.title}
+            onClick={action.onClick}
+            className={cx(
+              "flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-ink-2 hover:text-ink",
+              action.className,
+            )}
+          >
+            {action.icon}
+            {action.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -208,7 +270,7 @@ export function App() {
   };
 
   const settings = ready.length > 0 && (
-    <dl className="mt-3 lg:mt-5">
+    <dl className="mt-5 border-t border-fill-2 pt-4 lg:mt-7 lg:pt-5">
       <Setting label="Scale">
         <Options
           label="Scale"
@@ -233,28 +295,6 @@ export function App() {
           }
         />
       </Setting>
-      {/* Zooming is a mouse drag, so a phone shows the range only once it has one. */}
-      <Setting label="Range" className={cx(!zoomed && "max-lg:hidden")}>
-        <span className="whitespace-nowrap">
-          {view.range ? formatRange({ from: domain[0], to: domain[1] }, view.align) : "All time"}
-        </span>
-        {zoomed ? (
-          <TextAction onClick={onReset}>Reset</TextAction>
-        ) : (
-          <span className="whitespace-nowrap text-ink-3">drag the chart</span>
-        )}
-      </Setting>
-      <Setting label="Export">
-        <span className="flex gap-3.5">
-          <TextAction onClick={saveImage} className={cx(imageFailed && "text-danger")}>
-            {imageFailed ? "Couldn't save" : "Image"}
-          </TextAction>
-          <TextAction onClick={() => downloadCsv(data)}>CSV</TextAction>
-          <TextAction onClick={copyLink} className={cx(copied && "text-ink")}>
-            {copied ? "Copied" : "Copy link"}
-          </TextAction>
-        </span>
-      </Setting>
     </dl>
   );
 
@@ -269,8 +309,8 @@ export function App() {
         <TopBar />
       </div>
       <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-7 text-[13px] leading-5 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-x-16 lg:pt-0 lg:pr-10 lg:pb-11 lg:pl-12">
-        {/* The column stretches to the chart's height, so its foot ends level with the year labels. */}
-        <aside className="flex flex-col lg:pb-2">
+        {/* The column stretches to the chart's height, so its foot sits on the row under the chart. */}
+        <aside className="flex flex-col lg:pb-1.5">
           <header className="flex h-7 items-center justify-between lg:mt-1.5 lg:h-5">
             <h1 className="flex items-center">
               <a
@@ -313,6 +353,32 @@ export function App() {
                 onZoom={onZoom}
                 onReset={onReset}
                 svgRef={svgRef}
+              />
+              <ChartBar
+                range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
+                onReset={onReset}
+                actions={[
+                  {
+                    icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
+                    label: imageFailed ? "Couldn't save" : "PNG",
+                    title: "Download the chart as an image",
+                    className: cx(imageFailed && "text-danger"),
+                    onClick: saveImage,
+                  },
+                  {
+                    icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
+                    label: "CSV",
+                    title: "Download each repo's daily star counts",
+                    onClick: () => downloadCsv(data),
+                  },
+                  {
+                    icon: <LinkIcon className="size-3.5 translate-y-[0.3px]" />,
+                    label: copied ? "Copied" : "Copy link",
+                    title: "Copy a link to this chart",
+                    className: cx(copied && "text-ink"),
+                    onClick: copyLink,
+                  },
+                ]}
               />
             </div>
           ) : (
