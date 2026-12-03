@@ -1,6 +1,6 @@
 # Kirby
 
-Every push to `main` deploys to production on Vercel. Run `pnpm lint && pnpm test && pnpm build` first: there is no CI.
+Every push to `main` deploys to production on Vercel, at [kirby.variadic.sh](https://kirby.variadic.sh) (the old `.vercel.app` names redirect there). Run `pnpm lint && pnpm test && pnpm build` first: there is no CI.
 
 - `src/lib/github.ts` makes every GitHub call, for the browser and `api/repo.ts`. Keep it free of imports: Vercel runs the function as plain ESM.
 - `api/repo.ts` serves public, cached responses, so it passes `publicOnly` and never returns a private repo.

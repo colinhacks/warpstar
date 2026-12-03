@@ -36,7 +36,10 @@ const run = async <T>(query: (pg: Postgres) => Promise<T>): Promise<T | null> =>
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), BUDGET_MS);
+    timer = setTimeout(() => {
+      console.error(`kirby db: no answer within ${BUDGET_MS} ms`);
+      resolve(null);
+    }, BUDGET_MS);
   });
   try {
     return await Promise.race([query(pg), late]);

@@ -102,7 +102,7 @@ export const downloadPng = async (svg: SVGSVGElement, filename: string) => {
   ctx.font = `13px ${XKCD_FONT}`;
   ctx.fillStyle = root.getPropertyValue("--ink-3");
   ctx.textAlign = "right";
-  ctx.fillText("kirby-stars.vercel.app", width - 16, height + FOOTER / 2 + 4);
+  ctx.fillText("kirby.variadic.sh", width - 16, height + FOOTER / 2 + 4);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (blob) {

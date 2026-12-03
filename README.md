@@ -1,6 +1,6 @@
 # Kirby
 
-Daily star history for any GitHub repo: [kirby-stars.vercel.app](https://kirby-stars.vercel.app)
+Daily star history for any GitHub repo: [kirby.variadic.sh](https://kirby.variadic.sh)
 
 ```
 /?repos=colinhacks/zod,vercel/next.js   # up to eight
