@@ -82,31 +82,3 @@
     font-variant-numeric: tabular-nums;
   }
 }
-
-/* The loader's line (ChartLoader): draws itself, holds, fades, and draws again. */
-@keyframes kirby-draw {
-  0% {
-    stroke-dashoffset: 1;
-    opacity: 1;
-  }
-  60%,
-  85% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
-.kirby-draw {
-  stroke-dasharray: 1;
-  animation: kirby-draw 1.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kirby-draw {
-    animation: none;
-  }
-}
