@@ -21,7 +21,7 @@ import { cx, DownloadIcon, LinkIcon, LogoMark } from "./components/ui";
 import { downloadCsv, downloadPng, fileStem } from "./lib/export";
 import { formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData } from "./lib/github";
-import { lastDay } from "./lib/history";
+import { viewDomain } from "./lib/chart";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
@@ -220,24 +220,16 @@ export function App() {
 
   const ready = useMemo(() => entries.filter((e): e is Ready => e.status === "ready"), [entries]);
 
-  const extent = useMemo((): [number, number] => {
-    if (view.align === "age") {
-      return [0, Math.max(1, ...ready.map((e) => lastDay(e.data.history) - e.data.history.start))];
-    }
-    return [
-      Math.min(...ready.map((e) => e.data.history.start)),
-      Math.max(...ready.map((e) => lastDay(e.data.history))),
-    ];
-  }, [ready, view.align]);
-
-  const domain = useMemo((): [number, number] => {
-    if (!view.range) {
-      return extent;
-    }
-    const from = Math.max(view.range.from, extent[0]);
-    const to = Math.min(view.range.to, extent[1]);
-    return to > from ? [from, to] : extent;
-  }, [view.range, extent]);
+  // The same domain the shared link's preview image draws (api/og.ts).
+  const domain = useMemo(
+    () =>
+      viewDomain(
+        ready.map((e) => e.data.history),
+        view.align,
+        view.range,
+      ),
+    [ready, view.align, view.range],
+  );
 
   const series: ChartSeries[] = useMemo(
     () =>
