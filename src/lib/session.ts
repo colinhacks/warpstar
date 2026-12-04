@@ -1,4 +1,4 @@
-// The visitor's GitHub sign-in. Kirby's GitHub App has no permissions, so the token can only read
+// The visitor's GitHub sign-in. Warpstar's GitHub App has no permissions, so the token can only read
 // public data, on the visitor's own rate limit.
 
 export interface Session {
@@ -128,7 +128,7 @@ export const getToken = async (): Promise<string | null> => {
       write({ ...session, ...tokens });
       return tokens.token;
     } catch {
-      // Offline, or Kirby didn't answer: keep the sign-in and try again on the next load.
+      // Offline, or Warpstar didn't answer: keep the sign-in and try again on the next load.
       return unexpired(session);
     } finally {
       refreshing = null;

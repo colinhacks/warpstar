@@ -574,3 +574,69 @@ export function Footnote({ className }: { className?: string }) {
     </p>
   );
 }
+
+/** Variadic's mark as [column, row, fill] cells of a 7x7 grid, as variadic.sh and Pullfrog draw it. */
+const VARIADIC_MARK: Array<[number, number, string]> = [
+  [0, 0, "#65adff"],
+  [1, 0, "#c88ef1"],
+  [5, 0, "#00c89c"],
+  [6, 0, "#00bdf1"],
+  [0, 1, "#65adff"],
+  [1, 1, "#c88ef1"],
+  [5, 1, "#00c89c"],
+  [6, 1, "#00bdf1"],
+  [0, 2, "#65adff"],
+  [1, 2, "#c88ef1"],
+  [5, 2, "#00c89c"],
+  [6, 2, "#00bdf1"],
+  [0, 3, "#65adff"],
+  [1, 3, "#c88ef1"],
+  [4, 3, "#a8b532"],
+  [5, 3, "#00c89c"],
+  [0, 4, "#65adff"],
+  [1, 4, "#c88ef1"],
+  [3, 4, "#ee9138"],
+  [4, 4, "#a8b532"],
+  [0, 5, "#65adff"],
+  [1, 5, "#c88ef1"],
+  [2, 5, "#f77f9e"],
+  [3, 5, "#ee9138"],
+  [0, 6, "#65adff"],
+  [1, 6, "#c88ef1"],
+  [2, 6, "#f77f9e"],
+];
+
+/** "A Variadic project", linking to variadic.sh, as Pullfrog's footer says it. */
+export function VariadicCredit({ className }: { className?: string }) {
+  return (
+    <a
+      href="https://variadic.sh"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cx(
+        "inline-flex items-center gap-1.5 text-xs leading-[17px] text-ink-3 hover:text-ink",
+        className,
+      )}
+    >
+      {/* Lifted onto the label's capitals, measured with the optical-spacing skill. */}
+      <svg
+        viewBox="90 90 332 332"
+        aria-hidden="true"
+        className="size-3 shrink-0 -translate-y-[0.75px]"
+      >
+        {VARIADIC_MARK.map(([column, row, fill]) => (
+          <rect
+            key={`${column}-${row}`}
+            x={93.95 + column * 47.14}
+            y={93.95 + row * 47.14}
+            width="41.25"
+            height="41.25"
+            rx="8.66"
+            fill={fill}
+          />
+        ))}
+      </svg>
+      A Variadic project
+    </a>
+  );
+}

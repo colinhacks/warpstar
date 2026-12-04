@@ -53,7 +53,7 @@ describe("GET /api/page", () => {
     ]);
     // The rest of the page is the build's.
     expect(html).toContain('src="/assets/index-abc123.js"');
-    expect(html).toContain("<title>Kirby · GitHub star history</title>");
+    expect(html).toContain("<title>Warpstar · GitHub star history</title>");
   });
 
   it("names repos that share a name in full", async () => {
@@ -72,9 +72,7 @@ describe("GET /api/page", () => {
     );
     expect(html).not.toContain("alert");
     expect(html).not.toContain("<b>");
-    expect(content(html, "og:image")).toEqual([
-      "https://warpstar.dev/api/og?repos=colinhacks/zod",
-    ]);
+    expect(content(html, "og:image")).toEqual(["https://warpstar.dev/api/og?repos=colinhacks/zod"]);
   });
 
   it("escapes what it writes", async () => {
@@ -122,9 +120,7 @@ describe("GET /api/page", () => {
     stubPage(() => new Response("Unauthorized", { status: 401 }));
     const { response, html } = await page("?repos=colinhacks/zod");
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(content(html, "og:image")).toEqual([
-      "https://warpstar.dev/api/og?repos=colinhacks/zod",
-    ]);
+    expect(content(html, "og:image")).toEqual(["https://warpstar.dev/api/og?repos=colinhacks/zod"]);
     expect(html).toContain('location.replace("/index.html?repos=colinhacks/zod")');
   });
 });

@@ -15,6 +15,7 @@ import {
   RepoList,
   Setting,
   TextAction,
+  VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
@@ -67,9 +68,22 @@ function TopBar({ className }: { className?: string }) {
   );
 }
 
-/** The font credit its licence asks for, in the page's bottom left corner. */
+/**
+ * The page's bottom corners: Variadic on the left, and on the right the font credit its licence asks
+ * for. A phone stacks them.
+ */
 function Credit({ className }: { className?: string }) {
-  return <Footnote className={cx("absolute bottom-5 left-4 sm:left-8", className)} />;
+  return (
+    <footer
+      className={cx(
+        "absolute right-4 bottom-5 left-4 flex flex-col items-start gap-1 sm:right-8 sm:left-8 sm:flex-row sm:items-center sm:justify-between",
+        className,
+      )}
+    >
+      <VariadicCredit />
+      <Footnote />
+    </footer>
+  );
 }
 
 /**
@@ -126,13 +140,13 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   const add = (names: string[]) => void onAdd(names);
   return (
-    <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-14 text-[13px] leading-5 sm:px-8">
+    <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-20 text-[13px] leading-5 sm:px-8 sm:pb-14">
       <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
         <h1 className="flex flex-col items-center gap-3">
           <span className="flex items-center gap-3 text-[44px] leading-none font-[640] tracking-[-0.03em]">
             <LogoMark className="size-11 shrink-0" />
-            Kirby
+            Warpstar
           </span>
           <span className="text-[15px] text-ink-3">Track and compare GitHub stars over time</span>
         </h1>
@@ -391,7 +405,7 @@ export function App() {
                 className="inline-flex items-center gap-1.5 text-base leading-5 font-[640] tracking-[-0.015em]"
               >
                 <LogoMark className="size-5 shrink-0" />
-                Kirby
+                Warpstar
               </a>
             </h1>
             <div className="lg:hidden">
@@ -436,7 +450,10 @@ export function App() {
               None of these repos loaded.
             </p>
           )}
-          <Footnote className="mt-6 lg:hidden" />
+          <div className="mt-6 flex flex-col items-start gap-1 lg:hidden">
+            <VariadicCredit />
+            <Footnote />
+          </div>
         </main>
 
         {ready.length > 0 && <Exports actions={actions} className="max-lg:hidden" />}

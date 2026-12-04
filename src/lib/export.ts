@@ -58,7 +58,7 @@ const embeddedFont = () =>
 const FOOTER = 32;
 
 /**
- * Rasterizes the chart at 2x, with Kirby's address in a footer so a shared image says where it came
+ * Rasterizes the chart at 2x, with Warpstar's address in a footer so a shared image says where it came
  * from. An SVG drawn as an image can't reach the page's styles or fonts, so the colors are resolved
  * and the handwriting font travels inside the SVG.
  */

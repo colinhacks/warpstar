@@ -1,4 +1,4 @@
-# Kirby
+# Warpstar
 
 Daily star history for any GitHub repo: [warpstar.dev](https://warpstar.dev)
 

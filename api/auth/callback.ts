@@ -1,7 +1,7 @@
 import { exchange, fetchUser, safeReturn } from "../_github.js";
 
 const page = (status: number, body: string, cookie?: string) =>
-  new Response(`<!doctype html><meta charset="utf-8"><title>Kirby</title>${body}`, {
+  new Response(`<!doctype html><meta charset="utf-8"><title>Warpstar</title>${body}`, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -15,7 +15,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
 const CLEAR = "kirby_oauth=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0";
 
 const failed = (message: string) =>
-  page(400, `<p>${escapeHtml(message)} <a href="/">Back to Kirby</a></p>`, CLEAR);
+  page(400, `<p>${escapeHtml(message)} <a href="/">Back to Warpstar</a></p>`, CLEAR);
 
 /**
  * GET /api/auth/callback: GitHub sends the visitor back here. The token goes to the browser's

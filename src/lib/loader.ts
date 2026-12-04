@@ -35,7 +35,7 @@ export interface LoadOptions {
 }
 
 /**
- * Loads a repo from the browser cache, then from Kirby's cached `/api/repo`, then straight from
+ * Loads a repo from the browser cache, then from Warpstar's cached `/api/repo`, then straight from
  * GitHub on the visitor's own rate limit (their sign-in's, if they signed in), asking only for the weeks
  * since the browser's older copy.
  */
@@ -54,7 +54,7 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
       writeCache(name, data);
       return data;
     }
-    // Kirby's sign-in reads public repos only, so the function's 404 holds for everyone.
+    // Warpstar's sign-in reads public repos only, so the function's 404 holds for everyone.
     if (response.status === 404) {
       const body = (await response.json().catch(() => null)) as {
         error?: string;

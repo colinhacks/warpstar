@@ -1,7 +1,7 @@
 // Fills the autocomplete index with every public repo of at least MIN stars, from GitHub search. Run
 // it again to refresh the counts; charting a repo also indexes it.
 //
-//   lowkey run --reason "Seed Kirby's autocomplete index" GITHUB_APP_ID GITHUB_APP_PRIVATE_KEY DATABASE_URL -- node scripts/seed-index.ts [MIN] [MAX]
+//   lowkey run --reason "Seed Warpstar's autocomplete index" GITHUB_APP_ID GITHUB_APP_PRIVATE_KEY DATABASE_URL -- node scripts/seed-index.ts [MIN] [MAX]
 //
 // GitHub search answers at most 1,000 results a query and 30 queries a minute, so it walks down the
 // star counts a window at a time: about 30 minutes for the repos of 1,000 stars or more. MAX resumes

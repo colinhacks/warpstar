@@ -1,4 +1,4 @@
-// Kirby's mark, for the page and the link-preview image. Written with `createElement` in a `.ts` file,
+// Warpstar's mark, for the page and the link-preview image. Written with `createElement` in a `.ts` file,
 // since Vercel's function builder follows a function's imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, useId, type SVGProps } from "react";
 

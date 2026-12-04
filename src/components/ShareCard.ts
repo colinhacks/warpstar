@@ -1,5 +1,5 @@
 // The link-preview image (`api/og.ts`): a view's chart, drawn by the page's own `ChartDrawing` in the
-// light theme, over a footer naming Kirby; or, for a link with no repos, the landing page's title.
+// light theme, over a footer naming Warpstar; or, for a link with no repos, the landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
 // imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, type ReactNode } from "react";
@@ -51,6 +51,8 @@ const frame = (...children: ReactNode[]) =>
     ...children,
   );
 
+const NAME = "Warpstar";
+
 /** The mark and name at `x`, centered on `y`, set as the page sets them at `size`. */
 const wordmark = (x: number, y: number, size: number, logo: number, gap: number, track: number) => [
   h(LogoMark, { key: "logo", x, y: y - logo / 2, width: logo, height: logo }),
@@ -68,7 +70,7 @@ const wordmark = (x: number, y: number, size: number, logo: number, gap: number,
       letterSpacing: track * size,
       style: { fill: LIGHT.ink },
     },
-    "Kirby",
+    NAME,
   ),
 ];
 
@@ -78,7 +80,7 @@ const genericCard = (fonts: CardFonts) => {
   const size = 72;
   const gap = size * (12 / 44);
   const track = -0.03;
-  const word = fonts.sansBold("Kirby", size) + 5 * track * size;
+  const word = fonts.sansBold(NAME, size) + NAME.length * track * size;
   const left = (W - size - gap - word) / 2;
   const y = H / 2 - 24;
   return frame(
