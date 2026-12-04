@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @font-face {
   font-family: "Instrument Sans";
   src: url("/fonts/instrument-sans.woff2") format("woff2");
@@ -27,7 +29,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #ffffff;
   --fill: rgb(24 24 27 / 0.055);
   --fill-2: rgb(24 24 27 / 0.09);
@@ -48,21 +50,21 @@
   --series-8: #f19839;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #141415;
-    --fill: rgb(255 255 255 / 0.065);
-    --fill-2: rgb(255 255 255 / 0.1);
-    --ink: #e6e6e8;
-    --ink-2: #a8a8b0;
-    --ink-3: #75757e;
-    --ink-4: #46464d;
-    --danger: #f07a5f;
-    --series-1: #f0603f;
-    --series-2: #3fb2ee;
-    --series-3: #eec12a;
-    --series-4: #f293c1;
-  }
+/* index.html sets `data-theme` before the first paint (src/lib/theme.ts). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #141415;
+  --fill: rgb(255 255 255 / 0.065);
+  --fill-2: rgb(255 255 255 / 0.1);
+  --ink: #e6e6e8;
+  --ink-2: #a8a8b0;
+  --ink-3: #75757e;
+  --ink-4: #46464d;
+  --danger: #f07a5f;
+  --series-1: #f0603f;
+  --series-2: #3fb2ee;
+  --series-3: #eec12a;
+  --series-4: #f293c1;
 }
 
 @layer base {

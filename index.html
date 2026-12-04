@@ -17,8 +17,22 @@
     <meta name="twitter:image" content="https://warpstar.dev/api/og" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/xkcd-script.woff" as="font" type="font/woff" crossorigin />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // The visitor's theme, or the system's, before the first paint (src/lib/theme.ts).
+      (function () {
+        var theme;
+        try {
+          theme = localStorage.getItem("warpstar:theme");
+        } catch (e) {}
+        if (theme !== "light" && theme !== "dark") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "dark" ? "#141415" : "#ffffff";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

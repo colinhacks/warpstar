@@ -15,6 +15,7 @@ import {
   RepoList,
   Setting,
   TextAction,
+  ThemeToggle,
   VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLoader } from "./components/ChartLoader";
@@ -59,10 +60,13 @@ const useYourRepos = () => {
   return loaded?.login === login ? loaded.repos : null;
 };
 
-/** Sign-in, in the page's top right corner: the same place on the landing page and beside the chart. */
+/** The theme switch and sign-in, in the page's top right corner, on the landing page and beside the chart. */
 function TopBar({ className }: { className?: string }) {
   return (
-    <header className={cx("absolute top-0 right-4 flex h-16 items-center sm:right-8", className)}>
+    <header
+      className={cx("absolute top-0 right-4 flex h-16 items-center gap-2 sm:right-8", className)}
+    >
+      <ThemeToggle />
       <Account />
     </header>
   );
@@ -412,7 +416,8 @@ export function App() {
                 Warpstar
               </a>
             </h1>
-            <div className="lg:hidden">
+            <div className="flex items-center gap-1 lg:hidden">
+              <ThemeToggle />
               <Account compact />
             </div>
           </header>
