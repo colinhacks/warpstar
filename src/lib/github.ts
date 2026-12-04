@@ -290,11 +290,11 @@ export const fetchRepoData = async (
     Date.parse(options.previous.meta.createdAt) === Date.parse(repo.data.created_at)
       ? options.previous
       : null;
+  // GitHub counts some stars days late, so the week before `previous` was fetched is asked again.
+  const from = previous ? dayOf(previous.fetchedAt) - 7 : 0;
   let weeks: HistoryWeek[];
   if (previous) {
-    // Pages run newest week first. The week holding the day `previous` was fetched may have gained
-    // stars since, so paging stops at the first page that reaches back to it.
-    const from = dayOf(previous.fetchedAt);
+    // Pages run newest week first, so paging stops at the first page that reaches back to `from`.
     const reachesBack = (page: HistoryWeek[]) =>
       page.length === 0 || page.some((w) => dayOf(w.week * 1000) <= from);
     weeks = [...firstPage.data];
@@ -334,7 +334,7 @@ export const fetchRepoData = async (
       createdAt: repo.data.created_at,
     },
     history: previous
-      ? mergeHistory(previous.history, weeks, dayOf(previous.fetchedAt), dayOf(now))
+      ? mergeHistory(previous.history, weeks, from, dayOf(now))
       : historyFromWeeks(weeks, dayOf(now)),
     fetchedAt: now,
   };

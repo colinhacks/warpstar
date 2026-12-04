@@ -171,7 +171,8 @@ describe("fetchRepoData", () => {
       }
       return { start: day(from), daily };
     };
-    // Fetched on Tuesday, Nov 10, when GitHub had counted one star that day and one the day before.
+    // Fetched on Tuesday, Nov 10. GitHub has since counted more stars that day, and none on Monday,
+    // Nov 9, whose star was taken back.
     const previous = (createdAt: string): RepoData => ({
       meta: { ...meta, createdAt },
       history: history(
@@ -183,7 +184,7 @@ describe("fetchRepoData", () => {
     });
     const now = Date.UTC(2026, 10, 24);
 
-    it("asks only for the pages back to the day it was fetched, and keeps the days before", async () => {
+    it("asks only for the pages back to a week before it was fetched, and keeps the days before", async () => {
       const fetch = github();
       const data = await fetchRepoData("owner/repo", {
         fetch: fetch as typeof globalThis.fetch,
@@ -195,14 +196,7 @@ describe("fetchRepoData", () => {
       expect(asked).not.toContain("3");
       expect(data.history).toEqual(
         history(
-          {
-            "2026-10-25": 5,
-            "2026-11-02": 7,
-            "2026-11-09": 1,
-            "2026-11-10": 4,
-            "2026-11-15": 2,
-            "2026-11-23": 3,
-          },
+          { "2026-10-25": 5, "2026-11-02": 7, "2026-11-10": 4, "2026-11-15": 2, "2026-11-23": 3 },
           "2026-10-25",
           "2026-11-24",
         ),
