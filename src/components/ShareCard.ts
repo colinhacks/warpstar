@@ -76,23 +76,45 @@ const wordmark = (x: number, y: number, size: number, logo: number, gap: number,
 
 /** The landing page's title, for a link with no repos or none that loaded. */
 const genericCard = (fonts: CardFonts) => {
-  // The landing page's 44px title, logo and 12px gap, scaled up.
+  // The landing page's 56px mark over its 44px name, 20px apart, and its 15px tagline 12px under,
+  // scaled up.
   const size = 72;
-  const gap = size * (12 / 44);
+  const k = size / 44;
+  const logo = 56 * k;
+  const gap = 20 * k;
+  const taglineSize = 15 * k;
+  const taglineGap = 12 * k;
   const track = -0.03;
   const word = fonts.sansBold(NAME, size) + NAME.length * track * size;
-  const left = (W - size - gap - word) / 2;
-  const y = H / 2 - 24;
+  const top = (H - (logo + gap + size + taglineGap + taglineSize)) / 2;
+  const nameY = top + logo + gap + size / 2;
   return frame(
-    ...wordmark(left, y, size, size, gap, track),
+    h(LogoMark, { x: (W - logo) / 2, y: top, width: logo, height: logo }),
+    h(
+      "text",
+      {
+        // Shifted 1.2px left at the page's size, as the page shifts its name to centre the ink.
+        x: (W - word) / 2 - 1.2 * k,
+        y: nameY,
+        // Instrument Sans' capitals centered on the line, as the wordmark sets them.
+        dy: "0.37em",
+        fontFamily: SANS,
+        fontWeight: BOLD,
+        fontSize: size,
+        letterSpacing: track * size,
+        style: { fill: LIGHT.ink },
+      },
+      NAME,
+    ),
     h(
       "text",
       {
         x: W / 2,
-        y: y + size / 2 + 40,
+        y: nameY + size / 2 + taglineGap + taglineSize / 2,
+        dy: "0.35em",
         textAnchor: "middle",
         fontFamily: SANS,
-        fontSize: 26,
+        fontSize: taglineSize,
         style: { fill: LIGHT.ink3 },
       },
       "Track and compare GitHub stars over time",

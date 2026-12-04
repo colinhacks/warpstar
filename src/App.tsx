@@ -143,12 +143,16 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
     <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-20 text-[13px] leading-5 sm:px-8 sm:pb-14">
       <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
-        <h1 className="flex flex-col items-center gap-3">
-          <span className="flex items-center gap-3 text-[44px] leading-none font-[640] tracking-[-0.03em]">
-            <LogoMark className="size-11 shrink-0" />
+        {/* The mark above the name, so the name sits on the page's centre line. The name's tracking
+            trims after its last letter too, which leaves its ink 1.2px right of centre. */}
+        <h1 className="flex flex-col items-center">
+          <LogoMark className="size-14 shrink-0" />
+          <span className="mt-5 -translate-x-[1.2px] text-[44px] leading-none font-[640] tracking-[-0.03em]">
             Warpstar
           </span>
-          <span className="text-[15px] text-ink-3">Track and compare GitHub stars over time</span>
+          <span className="mt-3 text-[15px] text-ink-3">
+            Track and compare GitHub stars over time
+          </span>
         </h1>
         <div className="mt-9 w-full max-w-[560px]">
           <AddRepo onAdd={onAdd} large />

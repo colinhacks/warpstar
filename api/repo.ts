@@ -1,4 +1,5 @@
 import { isValidRepoName } from "../src/lib/github.js";
+import { readRepo } from "./_db.js";
 import { loadRepo } from "./_load.js";
 import { json } from "./_respond.js";
 
@@ -6,11 +7,22 @@ export { FRESH_MS } from "./_load.js";
 
 const EDGE = "max-age=3600, stale-while-revalidate=86400";
 
-/** GET /api/repo?name=owner/repo: a repo's metadata and daily star history, cached at the edge and in the box. */
+/**
+ * GET /api/repo?name=owner/repo: a repo's metadata and daily star history, cached at the edge and in the
+ * box. With `&stored`, the box's copy however old, or a 404 without asking GitHub: a signed-in visitor
+ * reads the rest on their own rate limit.
+ */
 export async function GET(request: Request) {
-  const name = new URL(request.url).searchParams.get("name")?.trim().toLowerCase() ?? "";
+  const params = new URL(request.url).searchParams;
+  const name = params.get("name")?.trim().toLowerCase() ?? "";
   if (!isValidRepoName(name)) {
     return json({ error: "invalid", message: "Pass ?name=owner/repo." }, 400);
+  }
+  if (params.has("stored")) {
+    const stored = await readRepo(name);
+    return stored
+      ? json(stored, 200, "max-age=300")
+      : json({ error: "not_stored", message: "Not stored yet." }, 404, "max-age=60");
   }
   try {
     const loaded = await loadRepo(name);

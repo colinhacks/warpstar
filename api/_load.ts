@@ -1,9 +1,14 @@
-import { fetchRepoData, GitHubError, type RateLimit, type RepoData } from "../src/lib/github.js";
+import {
+  fetchRepoData,
+  FRESH_MS,
+  GitHubError,
+  type RateLimit,
+  type RepoData,
+} from "../src/lib/github.js";
 import { readRepo, writeRepo } from "./_db.js";
 import { installationToken } from "./_github.js";
 
-/** How long a stored history is served before GitHub is asked again. */
-export const FRESH_MS = 6 * 3_600_000;
+export { FRESH_MS };
 
 /** What GitHub last said about the installation's requests, in this instance. */
 let budget: RateLimit | null = null;

@@ -82,6 +82,20 @@ describe("GET /api/repo from the box", () => {
     expect((await response.json()).meta.stars).toBe(1);
   });
 
+  it("serves the stored copy however old, without GitHub, when asked for it alone", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    stubGitHub(() => {
+      throw new Error("GitHub was asked");
+    });
+    const response = await GET(new Request("http://localhost/api/repo?name=colinhacks/zod&stored"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).meta.stars).toBe(1);
+    vi.mocked(readRepo).mockResolvedValue(null);
+    const missing = await GET(new Request("http://localhost/api/repo?name=colinhacks/zod&stored"));
+    expect(missing.status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("asks GitHub only for the weeks since the stored copy", async () => {
     vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
     stubGitHub((url) =>

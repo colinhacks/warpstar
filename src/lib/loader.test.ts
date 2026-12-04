@@ -99,4 +99,80 @@ describe("loadRepo", () => {
     expect(result.history.start).toBe(data.history.start);
     expect(fetch).toHaveBeenCalledTimes(3);
   });
+  describe("signed in", () => {
+    const token = async () => "visitor-token";
+    const repoBody = {
+      full_name: "react/react",
+      description: null,
+      stargazers_count: 3,
+      html_url: "https://github.com/react/react",
+      created_at: data.meta.createdAt,
+      owner: { avatar_url: "https://avatars.githubusercontent.com/u/1?v=4" },
+    };
+
+    it("takes the box's fresh copy without asking GitHub", async () => {
+      const fetch = vi.fn(async (_input: string | URL | Request) =>
+        Response.json({ ...data, fetchedAt: Date.now() - 60_000 }),
+      );
+      vi.stubGlobal("fetch", fetch);
+      await loadRepo("react/react", { getToken: token });
+      expect(fetch.mock.calls.map(([u]) => String(u))).toEqual([
+        "/api/repo?name=react%2Freact&stored",
+      ]);
+    });
+
+    it("reads the rest from GitHub on the visitor's token, not Warpstar's", async () => {
+      const stored = { ...data, fetchedAt: Date.now() - 8 * 3_600_000 };
+      const fetch = vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.startsWith("/api/")) {
+          return Response.json(stored);
+        }
+        return url.includes("/stargazers/history")
+          ? Response.json([], {
+              headers: { link: '<https://api.github.com/x?page=40>; rel="last"' },
+            })
+          : Response.json(repoBody);
+      });
+      vi.stubGlobal("fetch", fetch);
+      const result = await loadRepo("react/react", { getToken: token });
+      expect(result.meta.stars).toBe(3);
+      const calls = fetch.mock.calls as unknown as Array<[string, RequestInit | undefined]>;
+      expect(calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/"))).toEqual([
+        "/api/repo?name=react%2Freact&stored",
+      ]);
+      const github = calls.filter(([u]) => String(u).startsWith("https://api.github.com"));
+      expect(github).toHaveLength(2);
+      for (const [, init] of github) {
+        expect((init?.headers as Record<string, string> | undefined)?.Authorization).toBe(
+          "Bearer visitor-token",
+        );
+      }
+    });
+
+    it("falls back to Warpstar's copy once the visitor's limit is used up", async () => {
+      const fetch = vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("&stored")) {
+          return Response.json({ error: "not_stored" }, { status: 404 });
+        }
+        if (url.startsWith("/api/")) {
+          return Response.json(data);
+        }
+        return Response.json(
+          { message: "API rate limit exceeded" },
+          {
+            status: 403,
+            headers: {
+              "x-ratelimit-limit": "5000",
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": "1",
+            },
+          },
+        );
+      });
+      vi.stubGlobal("fetch", fetch);
+      expect(await loadRepo("react/react", { getToken: token })).toEqual(data);
+    });
+  });
 });

@@ -3,6 +3,9 @@
 
 export const DAY_MS = 86_400_000;
 
+/** How long a stored history is served before GitHub is asked again. */
+export const FRESH_MS = 6 * 3_600_000;
+
 /** Whole days since the Unix epoch, in UTC. */
 export const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
 
