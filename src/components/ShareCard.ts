@@ -128,7 +128,7 @@ export function ShareCard({ chart, fonts }: { chart: ChartOptions | null; fonts:
         fontSize: 15,
         style: { fill: LIGHT.ink3 },
       },
-      "kirby.variadic.sh",
+      "warpstar.dev",
     ),
   );
 }

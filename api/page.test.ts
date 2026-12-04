@@ -24,7 +24,7 @@ const stubPage = (response: () => Response) => {
 };
 
 const page = async (query: string, init?: RequestInit) => {
-  const response = await GET(new Request(`https://kirby.variadic.sh/api/page${query}`, init));
+  const response = await GET(new Request(`https://warpstar.dev/api/page${query}`, init));
   return { response, html: await response.text() };
 };
 
@@ -43,10 +43,10 @@ describe("GET /api/page", () => {
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("vercel-cdn-cache-control")).toBe("max-age=86400");
     const query = "?repos=colinhacks/zod,vercel/swr&scale=log&align=age&range=10..400";
-    expect(content(html, "og:image")).toEqual([`https://kirby.variadic.sh/api/og${query}`]);
-    expect(content(html, "twitter:image")).toEqual([`https://kirby.variadic.sh/api/og${query}`]);
+    expect(content(html, "og:image")).toEqual([`https://warpstar.dev/api/og${query}`]);
+    expect(content(html, "twitter:image")).toEqual([`https://warpstar.dev/api/og${query}`]);
     expect(content(html, "twitter:card")).toEqual(["summary_large_image"]);
-    expect(content(html, "og:url")).toEqual([`https://kirby.variadic.sh/${query}`]);
+    expect(content(html, "og:url")).toEqual([`https://warpstar.dev/${query}`]);
     expect(content(html, "og:title")).toEqual(["zod vs swr · GitHub stars"]);
     expect(content(html, "description")).toEqual([
       "Daily star history of colinhacks/zod and vercel/swr.",
@@ -73,7 +73,7 @@ describe("GET /api/page", () => {
     expect(html).not.toContain("alert");
     expect(html).not.toContain("<b>");
     expect(content(html, "og:image")).toEqual([
-      "https://kirby.variadic.sh/api/og?repos=colinhacks/zod",
+      "https://warpstar.dev/api/og?repos=colinhacks/zod",
     ]);
   });
 
@@ -99,7 +99,7 @@ describe("GET /api/page", () => {
     await page("?repos=vercel/swr");
     expect(fetcher).toHaveBeenCalledTimes(1);
     const [url, init] = fetcher.mock.calls[0]!;
-    expect(String(url)).toBe("https://kirby.variadic.sh/index.html");
+    expect(String(url)).toBe("https://warpstar.dev/index.html");
     expect(init?.headers).toEqual({ cookie: "_vercel_jwt=abc" });
   });
 
@@ -123,7 +123,7 @@ describe("GET /api/page", () => {
     const { response, html } = await page("?repos=colinhacks/zod");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(content(html, "og:image")).toEqual([
-      "https://kirby.variadic.sh/api/og?repos=colinhacks/zod",
+      "https://warpstar.dev/api/og?repos=colinhacks/zod",
     ]);
     expect(html).toContain('location.replace("/index.html?repos=colinhacks/zod")');
   });
