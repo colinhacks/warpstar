@@ -3,14 +3,11 @@ import { fetchRepoData, GitHubError, type RepoData } from "./github";
 const CACHE_PREFIX = "kirby:repo:";
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
+/** The copy this browser stored, however old. */
 const readCache = (name: string): RepoData | null => {
   try {
     const raw = localStorage.getItem(CACHE_PREFIX + name.toLowerCase());
-    if (!raw) {
-      return null;
-    }
-    const data = JSON.parse(raw) as RepoData;
-    return Date.now() - data.fetchedAt < CACHE_TTL_MS ? data : null;
+    return raw ? (JSON.parse(raw) as RepoData) : null;
   } catch {
     return null;
   }
@@ -39,11 +36,12 @@ export interface LoadOptions {
 
 /**
  * Loads a repo from the browser cache, then from Kirby's cached `/api/repo`, then straight from
- * GitHub on the visitor's own rate limit (their sign-in's, if they signed in).
+ * GitHub on the visitor's own rate limit (their sign-in's, if they signed in), asking only for the weeks
+ * since the browser's older copy.
  */
 export const loadRepo = async (name: string, options: LoadOptions): Promise<RepoData> => {
   const cached = readCache(name);
-  if (cached) {
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached;
   }
 
@@ -75,6 +73,8 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
   const data = await fetchRepoData(name, {
     baseUrl: import.meta.env.VITE_GITHUB_API_BASE_URL as string | undefined,
     token: await options.getToken(),
+    // Only the weeks since this browser's older copy, when it has one.
+    previous: cached,
     signal: options.signal,
     onProgress: options.onProgress,
   });

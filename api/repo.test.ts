@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RepoData } from "../src/lib/github";
 import { readRepo, writeRepo } from "./_db";
+import { resetBudget } from "./_load";
 import { FRESH_MS, GET } from "./repo";
 
 vi.mock("./_db", () => ({ readRepo: vi.fn(async () => null), writeRepo: vi.fn(async () => {}) }));
@@ -9,6 +10,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(readRepo).mockReset().mockResolvedValue(null);
   vi.mocked(writeRepo).mockClear();
+  resetBudget();
 });
 
 const stubGitHub = (handler: (url: URL) => Response) =>
@@ -78,6 +80,44 @@ describe("GET /api/repo from the box", () => {
     const response = await zod();
     expect(response.status).toBe(200);
     expect((await response.json()).meta.stars).toBe(1);
+  });
+
+  it("asks GitHub only for the weeks since the stored copy", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    stubGitHub((url) =>
+      url.pathname.endsWith("/history")
+        ? Response.json([], {
+            headers: { link: '<https://api.github.com/x?page=40>; rel="last"' },
+          })
+        : zodRepo(),
+    );
+    await zod();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(writeRepo).toHaveBeenCalledWith(
+      "colinhacks/zod",
+      expect.objectContaining({ history: expect.objectContaining({ start: 20000 }) }),
+    );
+  });
+
+  it("stops asking GitHub once it says the requests are used up, until they reset", async () => {
+    const inAnHour = String(Math.floor(Date.now() / 1000) + 3600);
+    stubGitHub(() =>
+      Response.json(
+        { message: "API rate limit exceeded" },
+        {
+          status: 403,
+          headers: {
+            "x-ratelimit-limit": "5000",
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": inAnHour,
+          },
+        },
+      ),
+    );
+    expect((await zod()).status).toBe(429);
+    const asked = vi.mocked(fetch).mock.calls.length;
+    expect((await zod()).status).toBe(429);
+    expect(fetch).toHaveBeenCalledTimes(asked);
   });
 
   it("never serves a stored copy of a repo GitHub now calls missing", async () => {

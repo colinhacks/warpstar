@@ -72,4 +72,31 @@ describe("loadRepo", () => {
       "https://api.github.com/repos/react/react",
     );
   });
+  it("asks GitHub only for the weeks since an older copy in the browser", async () => {
+    localStorage.setItem(
+      "kirby:repo:react/react",
+      JSON.stringify({ ...data, fetchedAt: Date.now() - 2 * 3_600_000 }),
+    );
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.startsWith("/api/")) {
+        return Response.json({ error: "rate_limited" }, { status: 429 });
+      }
+      return url.includes("/stargazers/history")
+        ? Response.json([], { headers: { link: '<https://api.github.com/x?page=40>; rel="last"' } })
+        : Response.json({
+            full_name: "react/react",
+            description: null,
+            stargazers_count: 2,
+            html_url: "https://github.com/react/react",
+            created_at: data.meta.createdAt,
+            owner: { avatar_url: "https://avatars.githubusercontent.com/u/1?v=4" },
+          });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await loadRepo("react/react", { getToken: async () => null });
+    expect(result.meta.stars).toBe(2);
+    expect(result.history.start).toBe(data.history.start);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
 });

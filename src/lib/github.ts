@@ -67,6 +67,11 @@ export interface FetchRepoOptions {
   /** Treat a private repo as missing, whatever the token can see. */
   publicOnly?: boolean;
   now?: number;
+  /**
+   * A copy fetched before, of the same repo: only the weeks since then are asked for, the newest
+   * page first, and the days before them come from this copy.
+   */
+  previous?: RepoData | null;
   fetch?: typeof fetch;
   onProgress?: (done: number, total: number) => void;
   onRateLimit?: (rateLimit: RateLimit) => void;
@@ -103,32 +108,59 @@ export const lastPageFromLink = (link: string | null): number => {
   return 1;
 };
 
-export const historyFromWeeks = (weeks: HistoryWeek[], today: number): StarHistory => {
+/** Stars gained on each day the weeks mention, by UTC day. */
+const countsFromWeeks = (weeks: HistoryWeek[]) => {
   // A week that starts while pages are being fetched shifts every later page by one, so the same
   // week can arrive twice. Keep one copy of each.
   const unique = new Map(weeks.map((w) => [w.week, w.days]));
   const counts = new Map<number, number>();
-  let first = Infinity;
-  let last = today;
   for (const [week, days] of unique) {
     const sunday = dayOf(week * 1000);
     days.forEach((count, i) => {
       if (count > 0) {
-        const day = sunday + i;
-        counts.set(day, count);
-        first = Math.min(first, day);
-        last = Math.max(last, day);
+        counts.set(sunday + i, count);
       }
     });
   }
-  if (first === Infinity) {
+  return counts;
+};
+
+const historyFromCounts = (counts: Map<number, number>, today: number): StarHistory => {
+  if (counts.size === 0) {
     return { start: today, daily: [0] };
   }
+  const days = [...counts.keys()];
+  const first = Math.min(...days);
+  const last = Math.max(today, ...days);
   const daily = Array.from({ length: last - first + 1 }, () => 0);
   for (const [day, count] of counts) {
     daily[day - first] = count;
   }
   return { start: first, daily };
+};
+
+export const historyFromWeeks = (weeks: HistoryWeek[], today: number): StarHistory =>
+  historyFromCounts(countsFromWeeks(weeks), today);
+
+/** `previous` before day `from`, and what `weeks` say from `from` on. */
+export const mergeHistory = (
+  previous: StarHistory,
+  weeks: HistoryWeek[],
+  from: number,
+  today: number,
+): StarHistory => {
+  const counts = new Map<number, number>();
+  previous.daily.forEach((count, i) => {
+    if (count > 0 && previous.start + i < from) {
+      counts.set(previous.start + i, count);
+    }
+  });
+  for (const [day, count] of countsFromWeeks(weeks)) {
+    if (day >= from) {
+      counts.set(day, count);
+    }
+  }
+  return historyFromCounts(counts, today);
 };
 
 const readRateLimit = (headers: Headers): RateLimit | null => {
@@ -251,23 +283,42 @@ export const fetchRepoData = async (
   }
 
   const pageCount = lastPageFromLink(firstPage.headers.get("link"));
-  const remainingPages = Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
-  const rateLimit = client.rateLimit();
-  if (rateLimit && rateLimit.remaining < remainingPages.length) {
-    throw new GitHubError(
-      "rate_limited",
-      `This repo needs ${remainingPages.length + 2} requests and GitHub's rate limit has ${rateLimit.remaining} left.`,
-      rateLimit.resetAt,
-    );
+  // A repo deleted and made again under the same name starts a new history.
+  const previous =
+    options.previous?.meta.createdAt === repo.data.created_at ? options.previous : null;
+  let weeks: HistoryWeek[];
+  if (previous) {
+    // Pages run newest week first. The week holding the day `previous` was fetched may have gained
+    // stars since, so paging stops at the first page that reaches back to it.
+    const from = dayOf(previous.fetchedAt);
+    const reachesBack = (page: HistoryWeek[]) =>
+      page.length === 0 || page.some((w) => dayOf(w.week * 1000) <= from);
+    weeks = [...firstPage.data];
+    let last = firstPage.data;
+    for (let page = 2; page <= pageCount && !reachesBack(last); page++) {
+      last = (await request<HistoryWeek[]>(historyPath(page))).data;
+      weeks.push(...last);
+    }
+    options.onProgress?.(1, 1);
+  } else {
+    const remainingPages = Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
+    const rateLimit = client.rateLimit();
+    if (rateLimit && rateLimit.remaining < remainingPages.length) {
+      throw new GitHubError(
+        "rate_limited",
+        `This repo needs ${remainingPages.length + 2} requests and GitHub's rate limit has ${rateLimit.remaining} left.`,
+        rateLimit.resetAt,
+      );
+    }
+    let done = 1;
+    options.onProgress?.(done, pageCount);
+    const pages = await mapLimit(remainingPages, options.concurrency ?? 6, async (page) => {
+      const { data } = await request<HistoryWeek[]>(historyPath(page));
+      options.onProgress?.(++done, pageCount);
+      return data;
+    });
+    weeks = [firstPage.data, ...pages].flat();
   }
-
-  let done = 1;
-  options.onProgress?.(done, pageCount);
-  const pages = await mapLimit(remainingPages, options.concurrency ?? 6, async (page) => {
-    const { data } = await request<HistoryWeek[]>(historyPath(page));
-    options.onProgress?.(++done, pageCount);
-    return data;
-  });
 
   return {
     meta: {
@@ -278,7 +329,9 @@ export const fetchRepoData = async (
       htmlUrl: repo.data.html_url,
       createdAt: repo.data.created_at,
     },
-    history: historyFromWeeks([firstPage.data, ...pages].flat(), dayOf(now)),
+    history: previous
+      ? mergeHistory(previous.history, weeks, dayOf(previous.fetchedAt), dayOf(now))
+      : historyFromWeeks(weeks, dayOf(now)),
     fetchedAt: now,
   };
 };
