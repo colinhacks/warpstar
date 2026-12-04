@@ -1,0 +1,419 @@
+<!--
+  Hop: Kirby's logo star leaps out of its tile, flips, and lands back in.
+  The star crouches, springs up with a stretch, spins a full turn at the top of its arc and drops back into the
+  pink tile, which gives under it like a cushion and kicks up a puff and a few sparkles. Its pink shadow trails it
+  across the tile, so the jump reads as height; one hop every 1.6 s.
+-->
+<div class="ld-e" role="presentation">
+  <svg class="ld-e-svg" viewBox="0 0 360 180" aria-hidden="true">
+    <defs>
+      <linearGradient id="ld-e-tile" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ff68aa" />
+        <stop offset="1" stop-color="#dc5290" />
+      </linearGradient>
+      <linearGradient id="ld-e-star" x1="20" y1="10" x2="44" y2="54" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffe761" />
+        <stop offset="1" stop-color="#f2c418" />
+      </linearGradient>
+      <radialGradient id="ld-e-gloss" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#fff" stop-opacity="0.75" />
+        <stop offset="1" stop-color="#fff" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="ld-e-dust" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#fff" stop-opacity="0.5" />
+        <stop offset="1" stop-color="#fff" stop-opacity="0" />
+      </radialGradient>
+      <clipPath id="ld-e-tile-clip">
+        <rect x="3" y="3" width="58" height="58" rx="16" />
+      </clipPath>
+      <clipPath id="ld-e-star-clip">
+        <path
+          d="M32.55,13 Q34.35,10.12 35.52,13.32 L38.77,22.2 Q39.49,24.18 41.53,24.69 L50.71,26.99 Q54.01,27.82 51.33,29.92 L43.88,35.76 Q42.23,37.06 42.37,39.15 L43.02,48.59 Q43.25,51.99 40.43,50.09 L32.57,44.81 Q30.83,43.64 28.88,44.42 L20.1,47.95 Q16.94,49.22 17.88,45.95 L20.47,36.85 Q21.04,34.83 19.7,33.22 L13.63,25.96 Q11.45,23.35 14.84,23.22 L24.3,22.88 Q26.4,22.8 27.52,21.02 Z"
+        />
+      </clipPath>
+      <path
+        id="ld-e-mini"
+        transform="scale(0.24) translate(-32 -32)"
+        d="M32.55,13 Q34.35,10.12 35.52,13.32 L38.77,22.2 Q39.49,24.18 41.53,24.69 L50.71,26.99 Q54.01,27.82 51.33,29.92 L43.88,35.76 Q42.23,37.06 42.37,39.15 L43.02,48.59 Q43.25,51.99 40.43,50.09 L32.57,44.81 Q30.83,43.64 28.88,44.42 L20.1,47.95 Q16.94,49.22 17.88,45.95 L20.47,36.85 Q21.04,34.83 19.7,33.22 L13.63,25.96 Q11.45,23.35 14.84,23.22 L24.3,22.88 Q26.4,22.8 27.52,21.02 Z"
+      />
+    </defs>
+
+    <!-- Everything sits around the tile's centre; each animated group is nested so its pivot is its origin. -->
+    <g transform="translate(180 114)">
+      <g transform="translate(0 43.5)">
+        <ellipse class="ld-e-ground" rx="36" ry="4.5" />
+      </g>
+
+      <!-- the tile gives from its bottom edge -->
+      <g transform="translate(0 37.7)">
+        <g class="ld-e-tile">
+          <g transform="translate(0 -37.7)">
+            <g transform="scale(1.3) translate(-32 -32)">
+              <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#ld-e-tile)" />
+              <g clip-path="url(#ld-e-tile-clip)">
+                <ellipse
+                  class="ld-e-puff ld-e-puff-l"
+                  cx="19"
+                  cy="49"
+                  rx="9"
+                  ry="6"
+                  fill="url(#ld-e-dust)"
+                />
+                <ellipse
+                  class="ld-e-puff ld-e-puff-r"
+                  cx="45"
+                  cy="49"
+                  rx="9"
+                  ry="6"
+                  fill="url(#ld-e-dust)"
+                />
+                <!-- the star's shadow on the tile, trailing it up and spreading -->
+                <g transform="translate(32 32)">
+                  <g class="ld-e-shade">
+                    <g class="ld-e-spin">
+                      <g transform="translate(0 18.5)">
+                        <g class="ld-e-squash">
+                          <path
+                            transform="translate(-32 -50.5)"
+                            fill="#b5336f"
+                            opacity="0.34"
+                            d="M32.55,15.7 Q34.35,12.82 35.52,16.02 L38.77,24.9 Q39.49,26.88 41.53,27.39 L50.71,29.69 Q54.01,30.52 51.33,32.62 L43.88,38.46 Q42.23,39.76 42.37,41.85 L43.02,51.29 Q43.25,54.69 40.43,52.79 L32.57,47.51 Q30.83,46.34 28.88,47.12 L20.1,50.65 Q16.94,51.92 17.88,48.65 L20.47,39.55 Q21.04,37.53 19.7,35.92 L13.63,28.66 Q11.45,26.05 14.84,25.92 L24.3,25.58 Q26.4,25.5 27.52,23.72 Z"
+                          />
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <!-- the star: hop, then spin about its middle, then squash from its feet -->
+              <g transform="translate(32 32)">
+                <g class="ld-e-hop">
+                  <g class="ld-e-spin">
+                    <g transform="translate(0 18.5)">
+                      <g class="ld-e-squash">
+                        <g transform="translate(-32 -50.5)">
+                          <path
+                            fill="url(#ld-e-star)"
+                            d="M32.55,13 Q34.35,10.12 35.52,13.32 L38.77,22.2 Q39.49,24.18 41.53,24.69 L50.71,26.99 Q54.01,27.82 51.33,29.92 L43.88,35.76 Q42.23,37.06 42.37,39.15 L43.02,48.59 Q43.25,51.99 40.43,50.09 L32.57,44.81 Q30.83,43.64 28.88,44.42 L20.1,47.95 Q16.94,49.22 17.88,45.95 L20.47,36.85 Q21.04,34.83 19.7,33.22 L13.63,25.96 Q11.45,23.35 14.84,23.22 L24.3,22.88 Q26.4,22.8 27.52,21.02 Z"
+                          />
+                          <!-- the highlight turns back against the spin, so the light stays up and to the left -->
+                          <g clip-path="url(#ld-e-star-clip)">
+                            <g transform="translate(32 32)">
+                              <g class="ld-e-unspin">
+                                <ellipse
+                                  cx="-4"
+                                  cy="-10"
+                                  rx="13"
+                                  ry="8"
+                                  fill="url(#ld-e-gloss)"
+                                  transform="rotate(-24 -4 -10)"
+                                />
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <!-- sparkles kicked out on landing -->
+              <g transform="translate(32 49)" fill="url(#ld-e-star)">
+                <g class="ld-e-spark" style="--dx: -44px; --dy: -8px; --s: 1; --r: -110deg">
+                  <use href="#ld-e-mini" />
+                </g>
+                <g class="ld-e-spark" style="--dx: -39px; --dy: -44px; --s: 0.7; --r: -80deg">
+                  <use href="#ld-e-mini" />
+                </g>
+                <g class="ld-e-spark" style="--dx: 45px; --dy: -12px; --s: 0.95; --r: 110deg">
+                  <use href="#ld-e-mini" />
+                </g>
+                <g class="ld-e-spark" style="--dx: 38px; --dy: -47px; --s: 0.62; --r: 80deg">
+                  <use href="#ld-e-mini" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </svg>
+  <span class="ld-e-caption">Fetching stars…</span>
+  <style>
+    .ld-e {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 360px;
+      max-width: 100%;
+    }
+    .ld-e-svg {
+      display: block;
+      width: 360px;
+      max-width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    .ld-e-caption {
+      font-family: "xkcd Script", "Comic Sans MS", cursive;
+      font-size: 17px;
+      line-height: 20px;
+      color: var(--ink-2);
+    }
+    .ld-e-ground {
+      fill: #000;
+      opacity: 0.07;
+      animation: ld-e-ground 1.6s infinite;
+    }
+    .ld-e-tile {
+      animation: ld-e-tile 1.6s infinite;
+    }
+    .ld-e-hop {
+      animation: ld-e-hop 1.6s infinite;
+    }
+    .ld-e-spin {
+      animation: ld-e-spin 1.6s infinite;
+    }
+    .ld-e-squash {
+      animation: ld-e-squash 1.6s infinite;
+    }
+    .ld-e-unspin {
+      animation: ld-e-unspin 1.6s infinite;
+    }
+    .ld-e-shade {
+      animation: ld-e-shade 1.6s infinite;
+    }
+    .ld-e-puff {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ld-e-puff 1.6s infinite;
+    }
+    .ld-e-puff-l {
+      --dx: -3px;
+    }
+    .ld-e-puff-r {
+      --dx: 3px;
+    }
+    .ld-e-spark {
+      opacity: 0;
+      transform: scale(0);
+      animation: ld-e-spark 1.6s infinite;
+    }
+
+    /* the jump: hangs at the top, falls with gravity */
+    @keyframes ld-e-hop {
+      0%,
+      17% {
+        transform: translateY(0);
+        animation-timing-function: cubic-bezier(0.2, 0.62, 0.36, 1);
+      }
+      44% {
+        transform: translateY(-58px);
+        animation-timing-function: cubic-bezier(0.6, 0, 0.82, 0.38);
+      }
+      70%,
+      100% {
+        transform: translateY(0);
+      }
+    }
+    /* one full turn, mostly through the top of the arc */
+    @keyframes ld-e-spin {
+      0%,
+      21% {
+        transform: rotate(0deg);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+      }
+      64%,
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+    @keyframes ld-e-unspin {
+      0%,
+      21% {
+        transform: rotate(0deg);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+      }
+      64%,
+      100% {
+        transform: rotate(-360deg);
+      }
+    }
+    @keyframes ld-e-squash {
+      0% {
+        transform: scale(1, 1);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      13% {
+        transform: scale(1.13, 0.84);
+        animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+      }
+      20% {
+        transform: scale(0.9, 1.14);
+        animation-timing-function: ease-out;
+      }
+      34% {
+        transform: scale(1, 1);
+      }
+      58% {
+        transform: scale(1, 1);
+        animation-timing-function: ease-in;
+      }
+      68% {
+        transform: scale(0.93, 1.09);
+        animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+      }
+      71.5% {
+        transform: scale(1.2, 0.8);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+      }
+      79% {
+        transform: scale(0.95, 1.07);
+        animation-timing-function: ease-in-out;
+      }
+      86% {
+        transform: scale(1.025, 0.975);
+        animation-timing-function: ease-in-out;
+      }
+      93%,
+      100% {
+        transform: scale(1, 1);
+      }
+    }
+    /* the tile gives a beat after the star touches down */
+    @keyframes ld-e-tile {
+      0% {
+        transform: scale(1, 1);
+        animation-timing-function: ease-in-out;
+      }
+      13% {
+        transform: scale(1.03, 0.965);
+        animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+      }
+      20% {
+        transform: scale(0.985, 1.02);
+        animation-timing-function: ease-in-out;
+      }
+      28%,
+      70% {
+        transform: scale(1, 1);
+        animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+      }
+      74% {
+        transform: scale(1.07, 0.91);
+        animation-timing-function: ease-in-out;
+      }
+      82% {
+        transform: scale(0.975, 1.035);
+        animation-timing-function: ease-in-out;
+      }
+      90% {
+        transform: scale(1.01, 0.99);
+        animation-timing-function: ease-in-out;
+      }
+      96%,
+      100% {
+        transform: scale(1, 1);
+      }
+    }
+    @keyframes ld-e-ground {
+      0%,
+      28% {
+        transform: scale(1, 1);
+        opacity: 0.07;
+        animation-timing-function: ease-in-out;
+      }
+      44% {
+        transform: scale(0.97, 1);
+        opacity: 0.06;
+      }
+      70% {
+        transform: scale(1, 1);
+        opacity: 0.07;
+      }
+      74% {
+        transform: scale(1.1, 1.08);
+        opacity: 0.09;
+        animation-timing-function: ease-out;
+      }
+      88%,
+      100% {
+        transform: scale(1, 1);
+        opacity: 0.07;
+      }
+    }
+    /* the shadow lags the star, spreads and fades as it rises */
+    @keyframes ld-e-shade {
+      0%,
+      17% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.2, 0.62, 0.36, 1);
+      }
+      44% {
+        transform: translateY(-12px) scale(1.18);
+        opacity: 0;
+        animation-timing-function: cubic-bezier(0.6, 0, 0.82, 0.38);
+      }
+      70%,
+      100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+    }
+    @keyframes ld-e-puff {
+      0%,
+      71% {
+        opacity: 0;
+        transform: translateX(0) scale(0.3, 0.3);
+        animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+      }
+      76% {
+        opacity: 1;
+      }
+      92%,
+      100% {
+        opacity: 0;
+        transform: translateX(var(--dx)) scale(1.25, 0.9);
+      }
+    }
+    @keyframes ld-e-spark {
+      0%,
+      71% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg) scale(0);
+        animation-timing-function: cubic-bezier(0.12, 0.8, 0.3, 1);
+      }
+      74% {
+        opacity: 1;
+      }
+      84% {
+        transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85))
+          rotate(calc(var(--r) * 0.7)) scale(var(--s));
+        opacity: 1;
+        animation-timing-function: ease-in;
+      }
+      94%,
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx), calc(var(--dy) + 3px)) rotate(var(--r)) scale(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ld-e-ground,
+      .ld-e-tile,
+      .ld-e-hop,
+      .ld-e-spin,
+      .ld-e-squash,
+      .ld-e-unspin,
+      .ld-e-shade,
+      .ld-e-puff,
+      .ld-e-spark {
+        animation: none;
+      }
+    }
+  </style>
+</div>
