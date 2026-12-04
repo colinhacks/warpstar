@@ -283,9 +283,13 @@ export const fetchRepoData = async (
   }
 
   const pageCount = lastPageFromLink(firstPage.headers.get("link"));
-  // A repo deleted and made again under the same name starts a new history.
+  // A repo deleted and made again under the same name starts a new history. The box writes the time
+  // with microseconds, so the instants are compared, not the strings.
   const previous =
-    options.previous?.meta.createdAt === repo.data.created_at ? options.previous : null;
+    options.previous &&
+    Date.parse(options.previous.meta.createdAt) === Date.parse(repo.data.created_at)
+      ? options.previous
+      : null;
   let weeks: HistoryWeek[];
   if (previous) {
     // Pages run newest week first. The week holding the day `previous` was fetched may have gained

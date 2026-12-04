@@ -188,7 +188,8 @@ describe("fetchRepoData", () => {
       const data = await fetchRepoData("owner/repo", {
         fetch: fetch as typeof globalThis.fetch,
         now,
-        previous: previous(repoBody.created_at),
+        // As the box writes it.
+        previous: previous("2026-10-01T00:00:00.000000Z"),
       });
       const asked = fetch.mock.calls.map(([u]) => new URL(String(u)).searchParams.get("page"));
       expect(asked).not.toContain("3");
