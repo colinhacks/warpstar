@@ -76,12 +76,12 @@ const wordmark = (x: number, y: number, size: number, logo: number, gap: number,
 
 /** The landing page's title, for a link with no repos or none that loaded. */
 const genericCard = (fonts: CardFonts) => {
-  // The landing page's 56px mark over its 44px name, 20px apart, and its 15px tagline 12px under,
-  // scaled up.
+  // The landing page's 48px mark over its 44px name, 14px above the capitals, and its 15px tagline
+  // 12px under, scaled up.
   const size = 72;
   const k = size / 44;
-  const logo = 56 * k;
-  const gap = 20 * k;
+  const logo = 48 * k;
+  const gap = 7.7 * k;
   const taglineSize = 15 * k;
   const taglineGap = 12 * k;
   const track = -0.03;

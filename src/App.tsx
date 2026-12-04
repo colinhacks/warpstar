@@ -147,11 +147,12 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
     <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-20 text-[13px] leading-5 sm:px-8 sm:pb-14">
       <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
-        {/* The mark above the name, so the name sits on the page's centre line. The name's tracking
-            trims after its last letter too, which leaves its ink 1.2px right of centre. */}
+        {/* The mark above the name, so the name sits on the page's centre line, 14px over its capitals
+            (the name's line box starts 6.3px above them). The name's tracking trims after its last
+            letter too, which leaves its ink 1.2px right of centre. */}
         <h1 className="flex flex-col items-center">
-          <LogoMark className="size-14 shrink-0" />
-          <span className="mt-5 -translate-x-[1.2px] text-[44px] leading-none font-[640] tracking-[-0.03em]">
+          <LogoMark className="size-12 shrink-0" />
+          <span className="mt-[7.7px] -translate-x-[1.2px] text-[44px] leading-none font-[640] tracking-[-0.03em]">
             Warpstar
           </span>
           <span className="mt-3 text-[15px] text-ink-3">
