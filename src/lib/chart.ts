@@ -60,15 +60,95 @@ export const firstAtOrAfter = (points: Point[], x: number) => {
 
 const yearTick = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "UTC" });
 const monthTick = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const monthYearTick = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const dayTick = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
+const dayYearTick = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
-/** Years on January 1, month names on the 1st, and "Mar 4" on any other day. */
-const dateTick = (date: Date) =>
-  (date.getUTCDate() > 1 ? dayTick : date.getUTCMonth() > 0 ? monthTick : yearTick).format(date);
+/** Whole days to tick between `x0` and `x1`, about `count` of them, as d3 spaces dates. */
+const dateTickDays = (x0: number, x1: number, count: number) => {
+  let days = scaleUtc()
+    .domain([new Date(x0 * DAY_MS), new Date(x1 * DAY_MS)])
+    .ticks(count)
+    .map((d) => d.getTime() / DAY_MS)
+    .filter(Number.isInteger);
+  if (days.length < 2) {
+    // A span of a few days, which d3 ticks in hours: tick whole days instead.
+    const step = Math.max(1, Math.ceil((x1 - x0) / count));
+    days = [];
+    for (let day = Math.ceil(x0); day <= x1; day += step) {
+      days.push(day);
+    }
+  }
+  return days.length < 2 ? [...new Set([Math.ceil(x0), Math.floor(x1)])] : days;
+};
+
+/**
+ * Labels date ticks so the axis always says the year: "2021" for years; for months "Apr 2025" first,
+ * then "May", and "2026" each January; for days "Mar 4, 2025" first, then "Mar 11", with the year
+ * again where it changes.
+ */
+const labelDates = (days: number[]) => {
+  const dates = days.map((day) => new Date(day * DAY_MS));
+  const years = dates.every((d) => d.getUTCMonth() === 0 && d.getUTCDate() === 1);
+  const months = dates.every((d) => d.getUTCDate() === 1);
+  return dates.map((date, i) => {
+    const newYear = i === 0 || date.getUTCFullYear() !== dates[i - 1]!.getUTCFullYear();
+    const format = years
+      ? yearTick
+      : months
+        ? i === 0
+          ? monthYearTick
+          : date.getUTCMonth() === 0
+            ? yearTick
+            : monthTick
+        : newYear
+          ? dayYearTick
+          : dayTick;
+    return { x: days[i]!, label: format.format(date) };
+  });
+};
+
+export const dateTicks = (x0: number, x1: number, count: number) =>
+  labelDates(dateTickDays(x0, x1, count));
+
+/** Where a tick label at `px` anchors: inward at either end of an axis `innerW` long, centered elsewhere. */
+const anchorAt = (px: number, innerW: number) =>
+  px > innerW - 30 ? "end" : px < 30 ? "start" : "middle";
+
+/** The ticks whose labels clear the one before by `room`, left to right. */
+const clearing = (
+  ticks: Array<{ x: number; label: string }>,
+  at: (x: number) => number,
+  width: (label: string) => number,
+  innerW: number,
+  room = 14,
+) => {
+  let right = -Infinity;
+  return ticks.filter((t) => {
+    const px = at(t.x);
+    const w = width(t.label);
+    const anchor = anchorAt(px, innerW);
+    const left = anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
+    if (left < right + room) {
+      return false;
+    }
+    right = left + w;
+    return true;
+  });
+};
 
 /** Ticks for days since the first star: days, then weeks, months and years. */
 const ageTicks = (from: number, to: number, count: number) => {
@@ -166,14 +246,24 @@ export const layoutChart = (
   const yOf = (value: number) => yRange(Math.max(yFloor, value));
 
   const tickCount = Math.max(2, Math.floor(innerW / 110));
-  const xTicks =
-    align === "age"
-      ? ageTicks(x0, x1, tickCount)
-      : scaleUtc()
-          .domain([new Date(x0 * DAY_MS), new Date(x1 * DAY_MS)])
-          .ticks(tickCount)
-          .filter((d) => d.getTime() % DAY_MS === 0)
-          .map((d) => ({ x: Math.round(d.getTime() / DAY_MS), label: dateTick(d) }));
+  const tickWidth = (label: string) => measure(label, size.tick);
+  let xTicks: Array<{ x: number; label: string }>;
+  if (align === "age") {
+    xTicks = clearing(ageTicks(x0, x1, tickCount), x, tickWidth, innerW);
+  } else {
+    // Labels that would touch give way, and the rest are labelled again, so a year a dropped tick
+    // carried moves to the next one.
+    let days = dateTickDays(x0, x1, tickCount);
+    xTicks = labelDates(days);
+    for (let pass = 0; pass < 3; pass++) {
+      const kept = clearing(xTicks, x, tickWidth, innerW);
+      if (kept.length === xTicks.length) {
+        break;
+      }
+      days = kept.map((t) => t.x);
+      xTicks = labelDates(days);
+    }
+  }
 
   // One point per day, thinned only where days are closer together than half a pixel.
   const paths =
@@ -245,8 +335,7 @@ export const layoutChart = (
 export type ChartLayout = ReturnType<typeof layoutChart>;
 
 /** Where an x tick's label anchors: inward at either end of the axis, centered elsewhere. */
-export const tickAnchor = (layout: ChartLayout, px: number) =>
-  px > layout.innerW - 30 ? "end" : px < 30 ? "start" : "middle";
+export const tickAnchor = (layout: ChartLayout, px: number) => anchorAt(px, layout.innerW);
 
 /**
  * The x range a view shows: every day of every history (by date) or from the first star to the oldest
