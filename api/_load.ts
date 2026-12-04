@@ -37,7 +37,7 @@ export const loadRepo = async (name: string): Promise<Loaded> => {
     const data = await fetchRepoData(name, {
       baseUrl: process.env.GITHUB_API_BASE_URL,
       token: (await installationToken()) ?? process.env.GITHUB_TOKEN,
-      userAgent: "kirby-star-history",
+      userAgent: "warpstar",
       // Responses are cached and public, so a token that can read private repos must not publish one.
       publicOnly: true,
       concurrency: 8,

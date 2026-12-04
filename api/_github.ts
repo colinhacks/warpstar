@@ -35,7 +35,7 @@ export const installationToken = async (fetcher: typeof fetch = fetch): Promise<
   const headers = {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${appJwt(appId, privateKey)}`,
-    "User-Agent": "kirby-star-history",
+    "User-Agent": "warpstar",
   };
   try {
     const installations = (await (
@@ -129,7 +129,7 @@ export const fetchUser = async (token: string, fetcher: typeof fetch = fetch) =>
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
-      "User-Agent": "kirby-star-history",
+      "User-Agent": "warpstar",
     },
   });
   if (!response.ok) {
@@ -152,7 +152,7 @@ export const revoke = async (token: string, fetcher: typeof fetch = fetch) => {
       Accept: "application/vnd.github+json",
       Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`,
       "Content-Type": "application/json",
-      "User-Agent": "kirby-star-history",
+      "User-Agent": "warpstar",
     },
     body: JSON.stringify({ access_token: token }),
   });

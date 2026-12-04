@@ -36,7 +36,7 @@ const search = async (query: string, page: number): Promise<SearchPage> => {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
-        "User-Agent": "kirby-star-history",
+        "User-Agent": "warpstar",
       },
     });
     if (response.ok) {
