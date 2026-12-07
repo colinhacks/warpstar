@@ -4,7 +4,7 @@ import {
   LARGE,
   layoutChart,
   prepareSeries,
-  tickAnchor,
+  labelLeft,
   type ChartOptions,
 } from "./chart";
 import { DAY_MS } from "./github";
@@ -86,8 +86,7 @@ describe("layoutChart's date axis", () => {
     const spans = layout.xTicks.map((t) => {
       const px = layout.x(t.x);
       const w = measure(t.label, LARGE.tick);
-      const anchor = tickAnchor(layout, px);
-      const left = anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
+      const left = labelLeft(px, w, t.anchor);
       return [left, left + w] as const;
     });
     for (let i = 1; i < spans.length; i++) {

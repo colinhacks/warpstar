@@ -6,14 +6,13 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
-  type Ref,
 } from "react";
 import {
   chartSize,
   firstAtOrAfter,
   layoutChart,
+  labelLeft,
   prepareSeries,
-  tickAnchor,
   type ChartSeries,
 } from "../lib/chart";
 import { cumulative } from "../lib/history";
@@ -33,7 +32,6 @@ interface StarChartProps {
   zoomed: boolean;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
-  svgRef?: Ref<SVGSVGElement>;
 }
 
 let canvas: CanvasRenderingContext2D | null = null;
@@ -48,16 +46,7 @@ const textWidth = (text: string, size: number) => {
 
 const COLORS = { ink: "var(--ink)", page: "var(--page)" };
 
-function StarChartImpl({
-  series,
-  scale,
-  align,
-  domain,
-  zoomed,
-  onZoom,
-  onReset,
-  svgRef,
-}: StarChartProps) {
+function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }: StarChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [fontsReady, setFontsReady] = useState(false);
@@ -193,8 +182,7 @@ function StarChartImpl({
     }
     const px = x(t.x);
     const w = textWidth(t.label, size.tick);
-    const anchor = tickAnchor(layout, px);
-    const left = anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
+    const left = labelLeft(px, w, t.anchor);
     return (
       left + w < readout.date.x - readout.date.w / 2 || left > readout.date.x + readout.date.w / 2
     );
@@ -208,7 +196,6 @@ function StarChartImpl({
     <div ref={wrapRef} className="relative select-none" style={{ height: width ? height : 420 }}>
       {width > 0 && (
         <svg
-          ref={svgRef}
           width={width}
           height={height}
           role="img"

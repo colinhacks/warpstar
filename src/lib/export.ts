@@ -1,3 +1,8 @@
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { CARD_WIDTH, DOWNLOAD_HEIGHT, ShareCard, type CardFonts } from "../components/ShareCard";
+import type { ChartOptions } from "./chart";
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
 import { XKCD_FONT } from "./lettering";
@@ -29,8 +34,6 @@ export const downloadCsv = (repos: RepoData[]) => {
   download(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }), `${fileStem(repos)}.csv`);
 };
 
-const STYLE_PROPS = ["fill", "stroke", "opacity"];
-
 let fontData: Promise<string> | null = null;
 const embeddedFont = () =>
   (fontData ??= fetch("/fonts/xkcd-script.woff")
@@ -55,55 +58,53 @@ const embeddedFont = () =>
       throw error;
     }));
 
-const FOOTER = 32;
+let context: CanvasRenderingContext2D | null = null;
+const measureIn =
+  (font: (size: number) => string) =>
+  (text: string, size: number): number => {
+    context ??= document.createElement("canvas").getContext("2d");
+    if (!context) {
+      return text.length * size * 0.5;
+    }
+    context.font = font(size);
+    return context.measureText(text).width;
+  };
+
+const FONTS: CardFonts = {
+  script: measureIn((size) => `${size}px ${XKCD_FONT}`),
+  sansBold: measureIn((size) => `640 ${size}px "Instrument Sans"`),
+};
 
 /**
- * Rasterizes the chart at 2x, with Warpstar's address in a footer so a shared image says where it came
- * from. An SVG drawn as an image can't reach the page's styles or fonts, so the colors are resolved
- * and the handwriting font travels inside the SVG.
+ * Downloads the shared image of `chart`, the link preview's drawing at 16:9. An SVG drawn as an image
+ * can't reach the page's fonts, so the handwriting travels inside it.
  */
-export const downloadPng = async (svg: SVGSVGElement, filename: string) => {
-  const clone = svg.cloneNode(true) as SVGSVGElement;
-  const live = [svg, ...svg.querySelectorAll("*")];
-  const copies = [clone, ...clone.querySelectorAll("*")];
-  live.forEach((node, i) => {
-    const computed = getComputedStyle(node);
-    const copy = copies[i] as SVGElement;
-    for (const prop of STYLE_PROPS) {
-      copy.style.setProperty(prop, computed.getPropertyValue(prop));
-    }
-  });
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+export const downloadImage = async (chart: ChartOptions, filename: string) => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  flushSync(() =>
+    root.render(createElement(ShareCard, { chart, fonts: FONTS, pxHeight: DOWNLOAD_HEIGHT })),
+  );
+  const svg = host.firstElementChild as SVGSVGElement;
+  root.unmount();
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
   style.textContent = `@font-face { font-family: "xkcd Script"; src: url(${await embeddedFont()}) format("woff"); }`;
-  clone.prepend(style);
-
-  const width = svg.clientWidth;
-  const height = svg.clientHeight;
-  const scale = 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = (height + FOOTER) * scale;
-  const ctx = canvas.getContext("2d")!;
-  const root = getComputedStyle(document.documentElement);
-  ctx.fillStyle = root.getPropertyValue("--page");
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  svg.prepend(style);
 
   const url = URL.createObjectURL(
-    new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
+    new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }),
   );
-  const image = new Image(width, height);
+  const image = new Image(CARD_WIDTH, DOWNLOAD_HEIGHT);
   image.src = url;
-  await image.decode();
-  ctx.drawImage(image, 0, 0, width * scale, height * scale);
-  URL.revokeObjectURL(url);
-
-  ctx.scale(scale, scale);
-  ctx.font = `13px ${XKCD_FONT}`;
-  ctx.fillStyle = root.getPropertyValue("--ink-3");
-  ctx.textAlign = "right";
-  ctx.fillText("warpstar.dev", width - 16, height + FOOTER / 2 + 4);
-
+  try {
+    await image.decode();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_WIDTH;
+  canvas.height = DOWNLOAD_HEIGHT;
+  canvas.getContext("2d")!.drawImage(image, 0, 0, CARD_WIDTH, DOWNLOAD_HEIGHT);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (blob) {
     download(blob, filename);

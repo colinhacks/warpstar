@@ -21,10 +21,11 @@ import {
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
-import { downloadCsv, downloadPng, fileStem } from "./lib/export";
+import { downloadCsv, downloadImage, fileStem } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain } from "./lib/chart";
+import { LIGHT } from "./lib/palette";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
@@ -261,7 +262,6 @@ export function App() {
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
-  const svgRef = useRef<SVGSVGElement>(null);
 
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
@@ -337,11 +337,23 @@ export function App() {
   const copyLink = () =>
     navigator.clipboard.writeText(window.location.href).then(flashCopied, () => {});
 
-  const saveImage = () => {
-    if (svgRef.current) {
-      downloadPng(svgRef.current, `${fileStem(data)}.png`).catch(flashImageFailed);
-    }
-  };
+  // The image is always light, so each repo takes its slot's light color.
+  const saveImage = () =>
+    downloadImage(
+      {
+        series: ready.map((e) => ({
+          id: e.key,
+          label: e.data.meta.fullName,
+          color: LIGHT.series[e.slot % LIGHT.series.length] as string,
+          history: e.data.history,
+        })),
+        scale: view.scale,
+        align: view.align,
+        domain,
+        zoomed,
+      },
+      `${fileStem(data)}.png`,
+    ).catch(flashImageFailed);
 
   const settings = ready.length > 0 && (
     <dl className="mt-5 border-t border-fill-2 pt-4 lg:mt-7 lg:pt-5">
@@ -445,7 +457,6 @@ export function App() {
                 zoomed={zoomed}
                 onZoom={onZoom}
                 onReset={onReset}
-                svgRef={svgRef}
               />
               <ZoomHint
                 range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}

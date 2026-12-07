@@ -124,9 +124,18 @@ const labelDates = (days: number[]) => {
 export const dateTicks = (x0: number, x1: number, count: number) =>
   labelDates(dateTickDays(x0, x1, count));
 
-/** Where a tick label at `px` anchors: inward at either end of an axis `innerW` long, centered elsewhere. */
-const anchorAt = (px: number, innerW: number) =>
-  px > innerW - 30 ? "end" : px < 30 ? "start" : "middle";
+export type TickAnchor = "start" | "middle" | "end";
+
+/**
+ * Where a tick label `w` wide at `px` anchors: centered on its tick, unless that runs it more than a
+ * few pixels past either end of an axis `innerW` long, where it turns inward.
+ */
+const anchorAt = (px: number, w: number, innerW: number): TickAnchor =>
+  px + w / 2 > innerW + 8 ? "end" : px - w / 2 < -8 ? "start" : "middle";
+
+/** Where a label `w` wide anchored at `px` starts. */
+export const labelLeft = (px: number, w: number, anchor: TickAnchor) =>
+  anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
 
 /** The ticks whose labels clear the one before by `room`, left to right. */
 const clearing = (
@@ -137,16 +146,16 @@ const clearing = (
   room = 14,
 ) => {
   let right = -Infinity;
-  return ticks.filter((t) => {
+  return ticks.flatMap((t) => {
     const px = at(t.x);
     const w = width(t.label);
-    const anchor = anchorAt(px, innerW);
-    const left = anchor === "end" ? px - w : anchor === "start" ? px : px - w / 2;
+    const anchor = anchorAt(px, w, innerW);
+    const left = labelLeft(px, w, anchor);
     if (left < right + room) {
-      return false;
+      return [];
     }
     right = left + w;
-    return true;
+    return [{ ...t, anchor }];
   });
 };
 
@@ -247,21 +256,17 @@ export const layoutChart = (
 
   const tickCount = Math.max(2, Math.floor(innerW / 110));
   const tickWidth = (label: string) => measure(label, size.tick);
-  let xTicks: Array<{ x: number; label: string }>;
+  let xTicks: Array<{ x: number; label: string; anchor: TickAnchor }>;
   if (align === "age") {
     xTicks = clearing(ageTicks(x0, x1, tickCount), x, tickWidth, innerW);
   } else {
     // Labels that would touch give way, and the rest are labelled again, so a year a dropped tick
     // carried moves to the next one.
     let days = dateTickDays(x0, x1, tickCount);
-    xTicks = labelDates(days);
-    for (let pass = 0; pass < 3; pass++) {
-      const kept = clearing(xTicks, x, tickWidth, innerW);
-      if (kept.length === xTicks.length) {
-        break;
-      }
-      days = kept.map((t) => t.x);
-      xTicks = labelDates(days);
+    xTicks = clearing(labelDates(days), x, tickWidth, innerW);
+    for (let pass = 0; pass < 3 && xTicks.length < days.length; pass++) {
+      days = xTicks.map((t) => t.x);
+      xTicks = clearing(labelDates(days), x, tickWidth, innerW);
     }
   }
 
@@ -333,9 +338,6 @@ export const layoutChart = (
 };
 
 export type ChartLayout = ReturnType<typeof layoutChart>;
-
-/** Where an x tick's label anchors: inward at either end of the axis, centered elsewhere. */
-export const tickAnchor = (layout: ChartLayout, px: number) => anchorAt(px, layout.innerW);
 
 /**
  * The x range a view shows: every day of every history (by date) or from the first star to the oldest
