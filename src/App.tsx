@@ -134,6 +134,15 @@ function RepoChips({
   );
 }
 
+/**
+ * A signed-in visitor's chips on the landing page: wrapped and centered, or on a phone one row across
+ * the screen that scrolls sideways, so however many of their repos arrive, the row is as tall as the
+ * loader before it. The outer chips' auto margins
+ * centre a row that fits and leave one that doesn't scrolled to its start.
+ */
+const CHIP_ROW =
+  "flex flex-wrap justify-center gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] max-sm:*:shrink-0 max-sm:[&>:first-child]:ml-auto max-sm:[&>:last-child]:mr-auto";
+
 /** The page before anything is on the chart: one big field in the middle, like a search page. */
 function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const yours = useYourRepos();
@@ -142,7 +151,11 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   return (
     <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-6 text-[13px] leading-5 sm:px-8 sm:pb-14">
       <TopBar />
-      <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
+      <main className="flex flex-1 flex-col items-center pb-[8vh]">
+        {/* Takes as much room as the list's box under the field, past that box's first row: the title
+            sits where it would over a list of one row, and a longer list fills its box downward
+            instead of pushing the title up when it arrives. */}
+        <div className="flex-[1_1_0px]" />
         {/* The mark above the name, so the name sits on the page's centre line, 14px over its capitals
             (the name's line box starts 6.4px above them). The name's tracking trims after its last
             letter too, which leaves its ink 0.6px right of centre. */}
@@ -158,21 +171,33 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
         <div className="mt-9 w-full max-w-[560px]">
           <AddRepo onAdd={onAdd} large />
         </div>
-        {/* Holds its rows while a signed-in visitor's own repos load, so the page doesn't jump. */}
-        <div className="mt-5 min-h-[72px] w-full max-w-[560px]">
-          {repos && (
+        <div className="mt-5 w-full max-w-[560px] flex-[1_1_72px]">
+          {repos === null ? (
+            <>
+              <p className="mb-2.5 text-center text-ink-3">Your repos</p>
+              <ul aria-label="Loading your repos" aria-busy className={CHIP_ROW}>
+                {[136, 112, 152].map((width) => (
+                  <li
+                    key={width}
+                    style={{ width }}
+                    className="h-8 rounded-lg bg-fill motion-safe:animate-pulse max-sm:h-10"
+                  />
+                ))}
+              </ul>
+            </>
+          ) : (
             <>
               <p className="mb-2.5 text-center text-ink-3">
                 {repos === yours ? "Your repos" : "Try one"}
               </p>
-              <ul className="flex flex-wrap justify-center gap-2">
+              <ul className={repos === yours ? CHIP_ROW : "flex flex-wrap justify-center gap-2"}>
                 <RepoChips repos={repos} onAdd={add} />
                 {repos === yours && repos.length > 1 && (
                   <li>
                     <button
                       type="button"
                       onClick={() => add(repos.slice(0, MAX_REPOS).map((r) => r.fullName))}
-                      className="h-8 cursor-pointer px-1.5 text-ink-2 hover:text-ink"
+                      className="h-8 cursor-pointer px-1.5 whitespace-nowrap text-ink-2 hover:text-ink max-sm:h-10"
                     >
                       Compare them all
                     </button>
@@ -357,6 +382,7 @@ export function App() {
   const onReset = useCallback(() => setView((v) => ({ ...v, range: null })), []);
 
   const loading = entries.some((e) => e.status === "loading");
+  const charted = ready.length > 0;
   const data: RepoData[] = ready.map((e) => e.data);
   const zoomed = view.range !== null;
 
@@ -403,7 +429,7 @@ export function App() {
       onChange={(align) => setView((v) => (v.align === align ? v : { ...v, align, range: null }))}
     />
   );
-  const settings = ready.length > 0 && (
+  const settings = charted && (
     <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
       <Setting label="Scale">{scaleOptions}</Setting>
       <Setting label="Timeline">{timelineOptions}</Setting>
@@ -472,38 +498,45 @@ export function App() {
           {settings}
         </aside>
 
-        <main className="mt-4 lg:mt-0">
-          {ready.length > 0 ? (
-            <div className={cx("transition-opacity", loading && "opacity-70")}>
-              <StarChart
-                series={series}
-                scale={view.scale}
-                align={view.align}
-                domain={domain}
-                zoomed={zoomed}
-                onZoom={onZoom}
-                onReset={onReset}
-              />
-              <ZoomHint
-                range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
-                onReset={onReset}
-              />
-              <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
-                {scaleOptions}
-                {timelineOptions}
-              </div>
-              <PhoneExports actions={actions} className="mt-4 lg:hidden" />
+        {/* The loader, the chart and the controls under it keep one size from the first paint, so
+            nothing moves when the repos arrive: the box is the chart's, and the controls are laid out
+            but hidden until there's a chart to work. */}
+        <main className={cx("mt-4 transition-opacity lg:mt-0", charted && loading && "opacity-70")}>
+          <div className="chart-frame">
+            <div>
+              {charted ? (
+                <StarChart
+                  series={series}
+                  scale={view.scale}
+                  align={view.align}
+                  domain={domain}
+                  zoomed={zoomed}
+                  onZoom={onZoom}
+                  onReset={onReset}
+                />
+              ) : loading ? (
+                <ChartLoader />
+              ) : (
+                <p className="flex h-full items-center justify-center text-ink-3">
+                  None of these repos loaded.
+                </p>
+              )}
             </div>
-          ) : loading ? (
-            <ChartLoader />
-          ) : (
-            <p className="flex h-[300px] items-center justify-center text-ink-3 lg:h-[486px]">
-              None of these repos loaded.
-            </p>
-          )}
+          </div>
+          <div className={cx(!charted && "invisible")} inert={!charted}>
+            <ZoomHint
+              range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
+              onReset={onReset}
+            />
+            <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
+              {scaleOptions}
+              {timelineOptions}
+            </div>
+            <PhoneExports actions={actions} className="mt-4 lg:hidden" />
+          </div>
         </main>
 
-        {ready.length > 0 && <Exports actions={actions} className="max-lg:hidden" />}
+        {charted && <Exports actions={actions} className="max-lg:hidden" />}
       </div>
       <Credit className="px-4 pb-6 lg:absolute lg:right-8 lg:bottom-5 lg:left-8 lg:flex-row lg:justify-between lg:gap-1 lg:p-0 lg:text-left" />
     </div>

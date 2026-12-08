@@ -34,13 +34,20 @@ export interface Point {
 export const LARGE = { tick: 15, label: 17, value: 15 };
 export const SMALL = { tick: 13, label: 15, value: 13 };
 
+/**
+ * The chart's height: about square below `narrowBelow` wide, so a phone's fills the screen under the
+ * repos, else `ratio` of the width. `.chart-frame` in index.css sizes the chart's box the same way, so
+ * whatever stands in for the chart takes its exact place; its test holds the two together.
+ */
+export const CHART_HEIGHT = { narrowBelow: 560, min: 320, max: 460, ratio: 0.62, wideMax: 500 };
+
 /** The page's chart size for a column `width` wide: lettering and height step down on a phone. */
 export const chartSize = (width: number) => {
-  const narrow = width < 560;
+  const { narrowBelow, min, max, ratio, wideMax } = CHART_HEIGHT;
+  const narrow = width < narrowBelow;
   return {
     size: narrow ? SMALL : LARGE,
-    // A phone's chart is about square, so it fills the screen under the repos.
-    height: narrow ? Math.min(460, Math.max(320, width)) : Math.min(500, width * 0.62),
+    height: narrow ? Math.min(max, Math.max(min, width)) : Math.min(wideMax, width * ratio),
   };
 };
 

@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CHART_HEIGHT,
+  chartSize,
   dateTicks,
   LARGE,
   layoutChart,
@@ -97,5 +100,17 @@ describe("layoutChart's date axis", () => {
       expect(spans[i]![0]).toBeGreaterThan(spans[i - 1]![1]);
     }
     expect(layout.xTicks[0]!.label).toMatch(/2025/);
+  });
+});
+
+describe("chartSize", () => {
+  it("matches the chart's box in index.css, which the loader fills", () => {
+    const css = readFileSync("src/index.css", "utf8");
+    const { narrowBelow, min, max, ratio, wideMax } = CHART_HEIGHT;
+    expect(css).toContain(`height: clamp(${min}px, 100cqw, ${max}px);`);
+    expect(css).toContain(`@container (min-width: ${narrowBelow}px)`);
+    expect(css).toContain(`height: min(${wideMax}px, ${Math.round(ratio * 100)}cqw);`);
+    expect(chartSize(390).height).toBe(390);
+    expect(chartSize(784).height).toBeCloseTo(784 * ratio);
   });
 });

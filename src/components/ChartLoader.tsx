@@ -9,8 +9,8 @@ export function ChartLoader() {
   return (
     <div
       role="status"
-      // As tall as the chart that replaces it: about square on a phone.
-      className="flex aspect-square max-h-[460px] min-h-[320px] items-center justify-center lg:aspect-auto lg:h-[486px] lg:max-h-none"
+      // Fills the chart's box (`.chart-frame`), as the chart that replaces it does.
+      className="flex h-full items-center justify-center"
       // A fixed drawing from this repo, not user input.
       dangerouslySetInnerHTML={{ __html: hop }}
     />

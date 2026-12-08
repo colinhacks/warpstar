@@ -1,6 +1,6 @@
 import {
   memo,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -53,11 +53,13 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [brush, setBrush] = useState<{ from: number; to: number } | null>(null);
 
-  useEffect(() => {
+  // Measured before the first paint, so the chart never shows a frame without its drawing.
+  useLayoutEffect(() => {
     const node = wrapRef.current;
     if (!node) {
       return;
     }
+    setWidth(node.getBoundingClientRect().width);
     const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
     observer.observe(node);
     // Labels are measured to fit them, so measure again once the handwriting font has loaded.
@@ -205,7 +207,8 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
     .join(", ");
 
   return (
-    <div ref={wrapRef} className="relative select-none" style={{ height: width ? height : 420 }}>
+    // Fills the chart's box (`.chart-frame`), which is `height` tall.
+    <div ref={wrapRef} className="relative h-full select-none">
       {width > 0 && (
         <svg
           width={width}

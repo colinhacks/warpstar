@@ -364,19 +364,25 @@ export function RepoList({
                 {shared && <span className="text-ink-3">{owner}/</span>}
                 {name}
               </a>
-              {stars !== null ? (
-                <span className="ml-[5px] flex items-center gap-0.5 text-ink-3">
-                  <StarIcon className="size-3 translate-y-[0.85px]" />
-                  <span className="tabular">{formatCompact(stars)}</span>
+              {/* As wide as the widest count in every state, so the chips don't move when a repo's
+                  stars replace its progress. */}
+              <span className="ml-[5px] grid shrink-0 text-ink-3 *:[grid-area:1/1]">
+                <span aria-hidden className="invisible flex items-center gap-0.5">
+                  <StarIcon className="size-3" />
+                  <span className="tabular">88.8k</span>
                 </span>
-              ) : (
-                entry.status === "loading" &&
-                entry.progress !== null && (
-                  <span className="tabular ml-1.5 text-ink-3">
-                    {Math.round(entry.progress * 100)}%
+                {stars !== null ? (
+                  <span className="flex items-center gap-0.5">
+                    <StarIcon className="size-3 translate-y-[0.85px]" />
+                    <span className="tabular">{formatCompact(stars)}</span>
                   </span>
-                )
-              )}
+                ) : (
+                  entry.status === "loading" &&
+                  entry.progress !== null && (
+                    <span className="tabular">{Math.round(entry.progress * 100)}%</span>
+                  )
+                )}
+              </span>
               <button
                 type="button"
                 aria-label={`Remove ${entry.name}`}
