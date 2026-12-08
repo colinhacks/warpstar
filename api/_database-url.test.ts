@@ -12,13 +12,20 @@ describe("databaseUrl", () => {
     expect(databaseUrl({ DATABASE_URL })).toBe(DATABASE_URL);
   });
 
+  const options = (ref: string) =>
+    new URL(
+      databaseUrl({ DATABASE_URL, VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: ref })!,
+    ).searchParams.get("options");
+
   test("points a preview at a data branch named after its Git branch, keeping the URL's settings", () => {
     const url = new URL(
-      databaseUrl({ DATABASE_URL, VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "feat/a b" })!,
+      databaseUrl({
+        DATABASE_URL,
+        VERCEL_ENV: "preview",
+        VERCEL_GIT_COMMIT_REF: "deps/@types/a+b",
+      })!,
     );
-    expect(url.searchParams.get("options")).toMatch(
-      /^branch:preview\/feat\/a-b-[0-9a-f]{8},data:true$/,
-    );
+    expect(url.searchParams.get("options")).toBe("branch:preview/deps/@types/a+b,data:true");
     expect(url.searchParams.get("sslmode")).toBe("require");
     expect(url.searchParams.get("channel_binding")).toBe("require");
     expect(url.password).toBe("secret");
@@ -27,31 +34,14 @@ describe("databaseUrl", () => {
   const branch = (ref: string) =>
     previewBranch({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: ref });
 
-  test("keeps a ref Kyberbase can name as it is", () => {
-    expect(branch("dependabot/npm_and_yarn/vite-8.1.6")).toBe(
-      "preview/dependabot/npm_and_yarn/vite-8.1.6",
-    );
+  test("writes a ref's commas as ~, and names the branch with them", () => {
+    expect(options("a,b")).toBe("branch:preview/a~b,data:true");
+    expect(branch("a,b")).toBe("preview/a,b");
   });
 
-  test("gives refs that read alike once rewritten branches of their own", () => {
-    const names = [
-      "stress/a+b",
-      "stress/a-b",
-      "stress/a@b",
-      "stress/a b",
-      "stress/a#b",
-      "stress/aéb",
-    ].map(branch);
-    expect(new Set(names).size).toBe(names.length);
-    for (const name of names) {
-      expect(name).toMatch(/^preview\/[A-Za-z0-9._/-]+$/);
-    }
-  });
-
-  test("keeps a long ref within Kyberbase's 200 characters, apart from another with the same start", () => {
-    const long = `deps/${"x".repeat(300)}`;
-    expect(branch(`${long}-1`)!.length).toBeLessThanOrEqual(200);
-    expect(branch(`${long}-1`)).not.toBe(branch(`${long}-2`));
+  test("gives every ref a branch of its own", () => {
+    const refs = ["stress/a+b", "stress/a-b", "stress/a@b", "stress/a,b", "stress/a.b", "é/ü"];
+    expect(new Set(refs.map(options)).size).toBe(refs.length);
   });
 
   test("never names main's own branch, even for a preview of main", () => {
