@@ -15,6 +15,7 @@ create table star_history (
   -- Stars gained on each day from first_day through the day the history was fetched.
   daily integer[] not null check (array_position(daily, null) is null),
   fetched_at timestamp with time zone not null,
+  probe_note text,
   constraint star_history_pkey primary key (name)
 );
 
