@@ -5,6 +5,7 @@ import { scaleLinear, scaleLog, scaleUtc } from "d3-scale";
 import { DAY_MS, type StarHistory } from "./github.js";
 import { cumulative, logTicks } from "./history.js";
 import { formatTicks } from "./format.js";
+import { spreadLabels } from "./labels.js";
 
 export interface ChartSeries {
   id: string;
@@ -210,7 +211,7 @@ export type PreparedSeries = ReturnType<typeof prepareSeries>[number];
  * and one path per repo.
  */
 export const layoutChart = (
-  { scale, align, domain, zoomed }: ChartOptions,
+  { series, scale, align, domain, zoomed }: ChartOptions,
   prepared: PreparedSeries[],
   {
     width,
@@ -218,6 +219,7 @@ export const layoutChart = (
     size,
     measure,
     headroom = 0,
+    endNames = false,
   }: {
     width: number;
     height: number;
@@ -225,6 +227,8 @@ export const layoutChart = (
     measure: Measure;
     /** Empty space at the top of the plot, over its highest value, that the y axis runs up through. */
     headroom?: number;
+    /** Each repo's full name where its line ends, in a margin at the right. */
+    endNames?: boolean;
   },
 ) => {
   const [x0, x1] = domain[1] > domain[0] ? domain : [domain[0] - 1, domain[1] + 1];
@@ -262,7 +266,7 @@ export const layoutChart = (
   const yTickText = formatTicks(yTicks);
   const margin = {
     top: 16 + headroom,
-    right: 14,
+    right: endNames ? 22 + Math.max(0, ...series.map((s) => measure(s.label, size.label))) : 14,
     bottom: 36,
     left: 16 + Math.max(...yTickText.map((t) => measure(t, size.tick))),
   };
@@ -299,6 +303,7 @@ export const layoutChart = (
           const end = Math.min(s.points.length, firstAtOrAfter(s.points, x1 + 1e-9) + 1);
           let d = "";
           let lastPx = -Infinity;
+          let tip: Point | null = null;
           for (let i = start; i < end; i++) {
             const p = s.points[i] as Point;
             const px = x(p.x);
@@ -307,9 +312,28 @@ export const layoutChart = (
             }
             d += `${d ? "L" : "M"}${px.toFixed(1)},${yOf(p.y).toFixed(1)}`;
             lastPx = px;
+            if (p.x <= x1) {
+              tip = { x: Math.max(0, px), y: yOf(p.y) };
+            }
           }
-          return { id: s.id, color: s.color, d };
+          return { id: s.id, color: s.color, label: s.label, d, tip };
         });
+
+  // Names spread apart where lines end close together, so none overlaps the next.
+  const ending = endNames ? paths.filter((p) => p.tip) : [];
+  const nameYs = spreadLabels(
+    ending.map((p) => p.tip!.y),
+    size.label + 3,
+    0,
+    innerH,
+  );
+  const endLabels = ending.map((p, i) => ({
+    id: p.id,
+    color: p.color,
+    name: p.label,
+    x: p.tip!.x + 8,
+    y: nameYs[i] as number,
+  }));
 
   return {
     width,
@@ -326,6 +350,7 @@ export const layoutChart = (
     yTicks: yTicks.map((value, i) => ({ value, text: yTickText[i] as string })),
     xTicks,
     paths,
+    endLabels,
   };
 };
 

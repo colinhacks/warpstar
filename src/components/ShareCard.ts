@@ -1,9 +1,10 @@
 // The shared image: a view's chart, drawn by the page's own `ChartDrawing` in the light theme with
-// Warpstar's address in its top left corner, over a legend naming each repo, for the link preview
-// (`api/og.ts`) and the page's PNG download; or, for a link with no repos, the landing page's title.
+// Warpstar's address in its top left corner and each repo's name where its line ends, for the link
+// preview (`api/og.ts`) and the page's PNG download, at whatever size the visitor sets it to; or, for
+// a link with no repos, the landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
 // imports to `.ts` files only (see AGENTS.md).
-import { createElement as h, type ReactNode } from "react";
+import { createElement as h, useId, type ReactNode } from "react";
 import {
   LARGE,
   layoutChart,
@@ -103,49 +104,87 @@ const genericCard = (fonts: CardFonts) => {
   );
 };
 
-/** The chart is laid out at half size and drawn at 2x, so its lettering reads in a feed. */
-const CHART_SCALE = 2;
+/**
+ * The chart is laid out at half size and drawn at 2x, so its lettering reads in a feed. An image
+ * bigger than the download's 1200 by 675 both ways is drawn bigger still, so it holds the same
+ * drawing at a higher resolution rather than smaller lettering.
+ */
+const chartScale = (pxWidth: number, pxHeight: number) =>
+  2 * Math.max(1, Math.min(pxWidth / CARD_WIDTH, pxHeight / DOWNLOAD_HEIGHT));
 const CHART_PAD = { top: 14, right: 24, bottom: 18, left: 24 };
 const LEGEND_LINE = 26;
 const SWATCH = 26;
 const ITEM_GAP = 22;
-const LEGEND_SKETCH = "kirby-legend-sketch";
 /** Room over the chart's highest value for Warpstar's address, in the plot's top left corner. */
 const HEADROOM = 26;
 
-/** A view's chart over a legend naming each repo in full, centered, in even rows when one won't hold it. */
-const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
-  const w = CARD_WIDTH / CHART_SCALE;
-  const height = pxHeight / CHART_SCALE;
+/** Where the image names each repo: a legend under the chart or beside it, or at the lines' ends. */
+export type LegendPlace = "bottom" | "right" | "ends";
+/** Between the plot and a legend at its right. */
+const SIDE_GAP = 20;
+
+/**
+ * A view's chart and each repo's full name: in a legend under it (centered, in even rows when one
+ * won't hold it), beside it, or at its lines' ends.
+ */
+const chartCard = (
+  chart: ChartOptions,
+  fonts: CardFonts,
+  pxWidth: number,
+  pxHeight: number,
+  place: LegendPlace,
+  id: string,
+) => {
+  const legendSketch = `${id}-legend-sketch`;
+  const scale = chartScale(pxWidth, pxHeight);
+  const w = pxWidth / scale;
+  const height = pxHeight / scale;
   const room = w - CHART_PAD.left - CHART_PAD.right;
   const items = chart.series.map((s) => ({
     ...s,
     w: SWATCH + fonts.script(s.label, LARGE.label),
   }));
-  const grid = legendGrid(
-    items.map((item) => item.w),
-    room,
-    ITEM_GAP,
-  );
-  const legend = grid.rows * LEGEND_LINE + 8;
+  const grid =
+    place === "bottom"
+      ? legendGrid(
+          items.map((item) => item.w),
+          room,
+          ITEM_GAP,
+        )
+      : null;
+  const legend = grid ? grid.rows * LEGEND_LINE + 8 : 0;
+  const column = place === "right" ? Math.max(...items.map((item) => item.w)) + SIDE_GAP : 0;
   const layout = layoutChart(chart, prepareSeries(chart.series, chart.align), {
-    width: room,
+    width: room - column,
     height: height - CHART_PAD.top - CHART_PAD.bottom - legend,
     size: LARGE,
     measure: fonts.script,
     headroom: HEADROOM,
+    endNames: place === "ends",
   });
   const top = height - CHART_PAD.bottom - legend + 8;
-  const left = (w - grid.width) / 2;
-  const keys = items.flatMap((item, i) => {
-    const cell = grid.cells[i] as { row: number; x: number };
-    const y = top + cell.row * LEGEND_LINE + LEGEND_LINE / 2;
-    const at = left + cell.x;
+  const plotMiddle = CHART_PAD.top + layout.margin.top + layout.innerH / 2;
+  // Each key's left edge and middle: in the grid under the chart, centered, or one per row beside it.
+  const keyAt = (i: number) => {
+    if (grid) {
+      const cell = grid.cells[i] as { row: number; x: number };
+      return {
+        x: (w - grid.width) / 2 + cell.x,
+        y: top + cell.row * LEGEND_LINE + LEGEND_LINE / 2,
+      };
+    }
+    return {
+      x: w - CHART_PAD.right - column + SIDE_GAP,
+      y: plotMiddle + (i - (items.length - 1) / 2) * LEGEND_LINE,
+    };
+  };
+  const keys = (place === "ends" ? [] : items).flatMap((item, i) => {
+    const { x, y } = keyAt(i);
     return [
       h("path", {
         key: `${item.id}-swatch`,
-        d: `M${at + 2},${y}H${at + 18}`,
-        filter: `url(#${LEGEND_SKETCH})`,
+        d: `M${x + 2},${y}H${x + 18}`,
+        filter: `url(#${legendSketch})`,
         strokeWidth: 4,
         strokeLinecap: "round",
         style: { stroke: item.color, fill: "none" },
@@ -154,7 +193,7 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
         "text",
         {
           key: item.id,
-          x: at + SWATCH,
+          x: x + SWATCH,
           y,
           dy: "0.35em",
           fontSize: LARGE.label,
@@ -168,7 +207,7 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
     "svg",
     {
       xmlns: "http://www.w3.org/2000/svg",
-      width: CARD_WIDTH,
+      width: pxWidth,
       height: pxHeight,
       viewBox: `0 0 ${w} ${height}`,
       style: { fontFamily: XKCD_FONT },
@@ -179,7 +218,7 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
       null,
       h(
         "filter",
-        { id: LEGEND_SKETCH, filterUnits: "userSpaceOnUse", x: 0, y: 0, width: w, height },
+        { id: legendSketch, filterUnits: "userSpaceOnUse", x: 0, y: 0, width: w, height },
         h("feTurbulence", { type: "fractalNoise", baseFrequency: "0.05", result: "noise" }),
         h("feDisplacementMap", {
           in: "SourceGraphic",
@@ -195,7 +234,7 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
       { transform: `translate(${CHART_PAD.left},${CHART_PAD.top})` },
       h(
         ChartDrawing,
-        { layout, colors: { ink: LIGHT.ink, page: LIGHT.page } },
+        { id, layout, colors: { ink: LIGHT.ink, page: LIGHT.page } },
         // In the headroom, which no line reaches, ringed in white in case a rule runs under it.
         h(
           "text",
@@ -215,17 +254,24 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
 };
 
 /**
- * The image for a view's chart, `pxHeight` tall (the link preview's 630 or the download's 675), or
- * the landing title without one. Always in the light theme.
+ * The image for a view's chart, `pxWidth` by `pxHeight` (the link preview's 1200 by 630, or the
+ * download's size), or the landing title without one. Always in the light theme.
  */
 export function ShareCard({
   chart,
   fonts,
+  pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
+  legend = "ends",
 }: {
   chart: ChartOptions | null;
   fonts: CardFonts;
+  pxWidth?: number;
   pxHeight?: number;
+  legend?: LegendPlace;
 }) {
-  return chart && chart.series.length > 0 ? chartCard(chart, fonts, pxHeight) : genericCard(fonts);
+  const id = useId();
+  return chart && chart.series.length > 0
+    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, id)
+    : genericCard(fonts);
 }

@@ -4,8 +4,13 @@
 import { createElement as h, Fragment, type ReactNode } from "react";
 import type { ChartLayout } from "../lib/chart.js";
 
-export const SKETCH_FILTER = "kirby-sketch";
-const PLOT_CLIP = "kirby-plot";
+/**
+ * The ids of a drawing's sketch filter and plot clip, from a prefix unique to the drawing: a page that
+ * holds two drawings (the chart and the download's preview) would otherwise resolve both drawings'
+ * references to whichever came first.
+ */
+export const sketchId = (prefix: string) => `${prefix}-sketch`;
+const clipId = (prefix: string) => `${prefix}-plot`;
 
 /** The page's colors, as CSS variables on the page or literal colors where no stylesheet reaches. */
 export interface ChartInk {
@@ -41,11 +46,14 @@ export const halo = (page: string) => ({
  * `children` draw over it in the plot's coordinates. `xTicks` defaults to all of the layout's.
  */
 export function ChartDrawing({
+  id,
   layout,
   colors,
   xTicks = layout.xTicks,
   children,
 }: {
+  /** A prefix for the drawing's own element ids, unique on the page (React's `useId`). */
+  id: string;
   layout: ChartLayout;
   colors: ChartInk;
   xTicks?: ChartLayout["xTicks"];
@@ -59,10 +67,10 @@ export function ChartDrawing({
     h(
       "defs",
       null,
-      sketch(SKETCH_FILTER, width, height),
+      sketch(sketchId(id), width, height),
       h(
         "clipPath",
-        { id: PLOT_CLIP },
+        { id: clipId(id) },
         h("rect", { x: -4, y: -margin.top, width: innerW + 8, height: innerH + margin.top + 4 }),
       ),
     ),
@@ -74,7 +82,7 @@ export function ChartDrawing({
       h(
         "g",
         {
-          filter: `url(#${SKETCH_FILTER})`,
+          filter: `url(#${sketchId(id)})`,
           fill: "none",
           strokeWidth: 1.5,
           strokeLinecap: "round",
@@ -87,7 +95,7 @@ export function ChartDrawing({
       h(
         "g",
         {
-          filter: `url(#${SKETCH_FILTER})`,
+          filter: `url(#${sketchId(id)})`,
           fill: "none",
           strokeLinecap: "round",
           style: { stroke: colors.ink },
@@ -133,17 +141,31 @@ export function ChartDrawing({
       ),
       h(
         "g",
-        { clipPath: `url(#${PLOT_CLIP})` },
+        { clipPath: `url(#${clipId(id)})` },
         h(
           "g",
           {
-            filter: `url(#${SKETCH_FILTER})`,
+            filter: `url(#${sketchId(id)})`,
             fill: "none",
             strokeWidth: 3,
             strokeLinejoin: "round",
             strokeLinecap: "round",
           },
           layout.paths.map((p) => h("path", { key: p.id, d: p.d, style: { stroke: p.color } })),
+        ),
+      ),
+      layout.endLabels.map((l) =>
+        h(
+          "text",
+          {
+            key: l.id,
+            x: l.x,
+            y: l.y,
+            dy: "0.35em",
+            fontSize: size.label,
+            style: { ...halo(colors.page), fill: l.color },
+          },
+          l.name,
         ),
       ),
       children,

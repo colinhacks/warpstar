@@ -70,20 +70,35 @@ const measureIn =
     return context.measureText(text).width;
   };
 
-const FONTS: CardFonts = {
+/** The share image's lettering, measured on a canvas in the page's own fonts. */
+export const CARD_FONTS: CardFonts = {
   script: measureIn((size) => `${size}px ${XKCD_FONT}`),
   wordmark: measureIn((size) => `600 ${size}px Geist`),
 };
 
+export interface ImageSize {
+  width: number;
+  height: number;
+}
+
+/** The downloaded image's size until the visitor sets another: 16:9, the shape X shows whole in a feed. */
+export const DEFAULT_IMAGE_SIZE: ImageSize = { width: CARD_WIDTH, height: DOWNLOAD_HEIGHT };
+
 /**
- * Downloads the shared image of `chart`, the link preview's drawing at 16:9. An SVG drawn as an image
- * can't reach the page's fonts, so the handwriting travels inside it.
+ * Downloads the shared image of `chart` at `size`. An SVG drawn as an image can't reach the page's
+ * fonts, so the handwriting travels inside it.
  */
-export const downloadImage = async (chart: ChartOptions, filename: string) => {
+export const downloadImage = async (
+  chart: ChartOptions,
+  filename: string,
+  { width, height }: ImageSize = DEFAULT_IMAGE_SIZE,
+) => {
   const host = document.createElement("div");
   const root = createRoot(host);
   flushSync(() =>
-    root.render(createElement(ShareCard, { chart, fonts: FONTS, pxHeight: DOWNLOAD_HEIGHT })),
+    root.render(
+      createElement(ShareCard, { chart, fonts: CARD_FONTS, pxWidth: width, pxHeight: height }),
+    ),
   );
   const svg = host.firstElementChild as SVGSVGElement;
   root.unmount();
@@ -94,7 +109,7 @@ export const downloadImage = async (chart: ChartOptions, filename: string) => {
   const url = URL.createObjectURL(
     new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }),
   );
-  const image = new Image(CARD_WIDTH, DOWNLOAD_HEIGHT);
+  const image = new Image(width, height);
   image.src = url;
   try {
     await image.decode();
@@ -102,9 +117,9 @@ export const downloadImage = async (chart: ChartOptions, filename: string) => {
     URL.revokeObjectURL(url);
   }
   const canvas = document.createElement("canvas");
-  canvas.width = CARD_WIDTH;
-  canvas.height = DOWNLOAD_HEIGHT;
-  canvas.getContext("2d")!.drawImage(image, 0, 0, CARD_WIDTH, DOWNLOAD_HEIGHT);
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d")!.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (blob) {
     download(blob, filename);

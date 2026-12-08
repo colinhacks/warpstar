@@ -1,5 +1,6 @@
 import {
   memo,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -19,7 +20,7 @@ import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
 import { XKCD_FONT } from "../lib/lettering";
-import { ChartDrawing, halo, SKETCH_FILTER } from "./ChartDrawing";
+import { ChartDrawing, halo, sketchId } from "./ChartDrawing";
 
 export type { ChartSeries };
 
@@ -48,6 +49,7 @@ const COLORS = { ink: "var(--ink)", page: "var(--page)" };
 
 function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }: StarChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
+  const drawingId = useId();
   const [width, setWidth] = useState(0);
   const [fontsReady, setFontsReady] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -226,7 +228,7 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
           onKeyDown={handleKeyDown}
           onBlur={() => setHoverX(null)}
         >
-          <ChartDrawing layout={layout} colors={COLORS} xTicks={visibleTicks}>
+          <ChartDrawing id={drawingId} layout={layout} colors={COLORS} xTicks={visibleTicks}>
             {brush && (
               <rect
                 x={Math.min(brush.from, brush.to)}
@@ -245,7 +247,7 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
                   y2={innerH}
                   strokeWidth={2}
                   strokeDasharray="6 6"
-                  filter={`url(#${SKETCH_FILTER})`}
+                  filter={`url(#${sketchId(drawingId)})`}
                   style={{ stroke: "var(--ink-3)" }}
                 />
                 {hover.rows.map(({ s, value }) => (

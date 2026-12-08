@@ -19,13 +19,14 @@ import {
   VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLegend } from "./components/ChartLegend";
+import { ImageExport } from "./components/ImageExport";
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
-import { downloadCsv, downloadImage, fileStem } from "./lib/export";
+import { downloadCsv, downloadImage, fileStem, type ImageSize } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
-import { viewDomain } from "./lib/chart";
+import { viewDomain, type ChartOptions } from "./lib/chart";
 import { LIGHT } from "./lib/palette";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
@@ -314,6 +315,7 @@ export function App() {
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
+  const [exporting, setExporting] = useState(false);
 
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
@@ -391,22 +393,22 @@ export function App() {
     navigator.clipboard.writeText(window.location.href).then(flashCopied, () => {});
 
   // The image is always light, so each repo takes its slot's light color.
-  const saveImage = () =>
-    downloadImage(
-      {
-        series: ready.map((e) => ({
-          id: e.key,
-          label: e.data.meta.fullName,
-          color: LIGHT.series[e.slot % LIGHT.series.length] as string,
-          history: e.data.history,
-        })),
-        scale: view.scale,
-        align: view.align,
-        domain,
-        zoomed,
-      },
-      `${fileStem(data)}.png`,
-    ).catch(flashImageFailed);
+  const imageChart: ChartOptions = {
+    series: ready.map((e) => ({
+      id: e.key,
+      label: e.data.meta.fullName,
+      color: LIGHT.series[e.slot % LIGHT.series.length] as string,
+      history: e.data.history,
+    })),
+    scale: view.scale,
+    align: view.align,
+    domain,
+    zoomed,
+  };
+  const saveImage = (size: ImageSize) => {
+    setExporting(false);
+    downloadImage(imageChart, `${fileStem(data)}.png`, size).catch(flashImageFailed);
+  };
 
   const scaleOptions = (
     <Options
@@ -447,7 +449,7 @@ export function App() {
       label: imageFailed ? "Couldn't save" : "PNG",
       title: "Download the chart as an image",
       className: cx(imageFailed && "text-danger"),
-      onClick: saveImage,
+      onClick: () => setExporting(true),
     },
     {
       icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
@@ -544,6 +546,13 @@ export function App() {
 
         {charted && <Exports actions={actions} className="max-lg:hidden" />}
       </div>
+      {exporting && charted && (
+        <ImageExport
+          chart={imageChart}
+          onDownload={saveImage}
+          onClose={() => setExporting(false)}
+        />
+      )}
       <Credit className="px-4 pb-6 lg:absolute lg:right-8 lg:bottom-5 lg:left-8 lg:flex-row lg:justify-between lg:gap-1 lg:p-0 lg:text-left" />
     </div>
   );
