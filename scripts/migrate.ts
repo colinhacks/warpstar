@@ -21,6 +21,14 @@ const deploy = () =>
   });
 
 const branch = previewBranch();
+if (branch) {
+  // A preview's first connection makes its branch, which can take longer than Reylo waits to connect
+  // (13 s for the first branch on a rebuilt box). Make it here, with time to spare, so a failure below
+  // is the migrations' and the reset finds a branch to reset.
+  const db = new Postgres(url, { max: 1, connectTimeoutMs: 120_000 });
+  await db.query("select 1");
+  await db.end();
+}
 try {
   deploy();
 } catch (error) {
