@@ -5,7 +5,6 @@ import { scaleLinear, scaleLog, scaleUtc } from "d3-scale";
 import { DAY_MS, type StarHistory } from "./github.js";
 import { cumulative, logTicks } from "./history.js";
 import { formatTicks } from "./format.js";
-import { shortNames, spreadLabels } from "./labels.js";
 
 export interface ChartSeries {
   id: string;
@@ -40,7 +39,8 @@ export const chartSize = (width: number) => {
   const narrow = width < 560;
   return {
     size: narrow ? SMALL : LARGE,
-    height: narrow ? Math.max(300, width * 0.8) : Math.min(500, width * 0.62),
+    // A phone's chart is about square, so it fills the screen under the repos.
+    height: narrow ? Math.min(460, Math.max(320, width)) : Math.min(500, width * 0.62),
   };
 };
 
@@ -79,11 +79,18 @@ const dayYearTick = new Intl.DateTimeFormat("en-US", {
 
 /** Whole days to tick between `x0` and `x1`, about `count` of them, as d3 spaces dates. */
 const dateTickDays = (x0: number, x1: number, count: number) => {
-  let days = scaleUtc()
-    .domain([new Date(x0 * DAY_MS), new Date(x1 * DAY_MS)])
-    .ticks(count)
-    .map((d) => d.getTime() / DAY_MS)
-    .filter(Number.isInteger);
+  const scale = scaleUtc().domain([new Date(x0 * DAY_MS), new Date(x1 * DAY_MS)]);
+  const at = (n: number) =>
+    scale
+      .ticks(n)
+      .map((d) => d.getTime() / DAY_MS)
+      .filter(Number.isInteger);
+  // A narrow chart asks for two or three ticks, which d3 can meet with one year: ask for more until
+  // there are two.
+  let days = at(count);
+  for (let n = count + 1; days.length < 2 && n <= count * 4; n++) {
+    days = at(n);
+  }
   if (days.length < 2) {
     // A span of a few days, which d3 ticks in hours: tick whole days instead.
     const step = Math.max(1, Math.ceil((x1 - x0) / count));
@@ -193,10 +200,10 @@ export type PreparedSeries = ReturnType<typeof prepareSeries>[number];
 
 /**
  * Lays the chart out at `width` by `height`: the margins its lettering needs, its scales, its ticks,
- * one path per repo, and each repo's name where its line ends.
+ * and one path per repo.
  */
 export const layoutChart = (
-  { series, scale, align, domain, zoomed }: ChartOptions,
+  { scale, align, domain, zoomed }: ChartOptions,
   prepared: PreparedSeries[],
   {
     width,
@@ -246,11 +253,9 @@ export const layoutChart = (
   }
 
   const yTickText = formatTicks(yTicks);
-  const names = shortNames(series.map((s) => s.label));
   const margin = {
     top: 16 + headroom,
-    // Room for each repo's name where its line ends.
-    right: 14 + Math.max(0, ...names.map((n) => measure(n, size.label))),
+    right: 14,
     bottom: 36,
     left: 16 + Math.max(...yTickText.map((t) => measure(t, size.tick))),
   };
@@ -287,45 +292,17 @@ export const layoutChart = (
           const end = Math.min(s.points.length, firstAtOrAfter(s.points, x1 + 1e-9) + 1);
           let d = "";
           let lastPx = -Infinity;
-          let tip: Point | null = null;
           for (let i = start; i < end; i++) {
             const p = s.points[i] as Point;
             const px = x(p.x);
-            if (p.x <= x1) {
-              tip = { x: Math.max(0, px), y: yOf(p.y) };
-            }
             if (px - lastPx < 0.5 && i !== end - 1) {
               continue;
             }
             d += `${d ? "L" : "M"}${px.toFixed(1)},${yOf(p.y).toFixed(1)}`;
             lastPx = px;
           }
-          return { id: s.id, color: s.color, d, tip };
+          return { id: s.id, color: s.color, d };
         });
-
-  // Each repo's name at the end of its line. Names that end together at the right edge are spread
-  // apart so they never overlap.
-  const edge = paths.flatMap((p, i) => (p.tip && p.tip.x >= innerW - 40 ? [i] : []));
-  const spread = spreadLabels(
-    edge.map((i) => paths[i]!.tip!.y),
-    size.label + 3,
-    0,
-    innerH,
-  );
-  const placed = new Map(edge.map((i, k) => [i, spread[k] as number]));
-  const endLabels = paths.flatMap((p, i) =>
-    p.tip
-      ? [
-          {
-            id: p.id,
-            color: p.color,
-            name: names[i] ?? "",
-            x: p.tip.x + 8,
-            y: placed.get(i) ?? p.tip.y,
-          },
-        ]
-      : [],
-  );
 
   return {
     width,
@@ -342,7 +319,6 @@ export const layoutChart = (
     yTicks: yTicks.map((value, i) => ({ value, text: yTickText[i] as string })),
     xTicks,
     paths,
-    endLabels,
   };
 };
 

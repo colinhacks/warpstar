@@ -17,7 +17,7 @@ import {
 } from "../lib/chart";
 import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
-import { spreadLabels } from "../lib/labels";
+import { shortNames, spreadLabels } from "../lib/labels";
 import { XKCD_FONT } from "../lib/lettering";
 import { ChartDrawing, halo, SKETCH_FILTER } from "./ChartDrawing";
 
@@ -66,6 +66,10 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
   }, []);
 
   const prepared = useMemo(() => prepareSeries(series, align), [series, align]);
+  const names = useMemo(() => {
+    const short = shortNames(series.map((s) => s.label));
+    return new Map(series.map((s, i) => [s.id, short[i]]));
+  }, [series]);
   const layout = useMemo(() => {
     const { size, height } = chartSize(width);
     void fontsReady; // A dependency only: the font's arrival changes what `textWidth` measures.
@@ -84,6 +88,11 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
   };
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    // A finger reads the day it touches, and the readout stays when it lifts.
+    if (event.pointerType === "touch") {
+      setHoverX(Math.min(x1, Math.max(x0, Math.round(x.invert(plotX(event))))));
+      return;
+    }
     if (event.pointerType !== "mouse" || event.button !== 0) {
       return;
     }
@@ -152,7 +161,10 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
     if (!hover || hover.rows.length === 0) {
       return null;
     }
-    const texts = hover.rows.map(({ value }) => formatFull(value));
+    // With more than one repo, and no names at the lines' ends, each value says whose it is.
+    const texts = hover.rows.map(({ s, value }) =>
+      series.length > 1 ? `${names.get(s.id)} ${formatFull(value)}` : formatFull(value),
+    );
     const widest = Math.max(...texts.map((t) => textWidth(t, size.value)));
     const left = hover.px + 12 + widest > innerW;
     const ys = spreadLabels(
@@ -173,7 +185,7 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
       anchor: left ? ("end" as const) : ("start" as const),
       date: { w: date, x: Math.min(innerW - date / 2, Math.max(date / 2, hover.px)) },
     };
-  }, [hover, innerW, innerH, yOf, size]);
+  }, [hover, innerW, innerH, yOf, size, series.length, names]);
 
   // While a date is written on the axis, the ticks it would cover give way to it whole.
   const visibleTicks = layout.xTicks.filter((t) => {
@@ -206,7 +218,7 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={() => !brush && setHoverX(null)}
+          onPointerLeave={(event) => event.pointerType === "mouse" && !brush && setHoverX(null)}
           onDoubleClick={() => zoomed && onReset()}
           onKeyDown={handleKeyDown}
           onBlur={() => setHoverX(null)}

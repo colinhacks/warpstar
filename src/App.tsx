@@ -74,17 +74,12 @@ function TopBar({ className }: { className?: string }) {
 }
 
 /**
- * The page's bottom corners: Variadic on the left, and on the right the font credit its licence asks
- * for. A phone stacks them.
+ * Variadic over the font credit its licence asks for, centered at the foot of the page. `className`
+ * spreads them into the page's bottom corners where the window is wide enough.
  */
 function Credit({ className }: { className?: string }) {
   return (
-    <footer
-      className={cx(
-        "absolute right-4 bottom-5 left-4 flex flex-col items-start gap-1 sm:right-8 sm:left-8 sm:flex-row sm:items-center sm:justify-between",
-        className,
-      )}
-    >
+    <footer className={cx("flex flex-col items-center gap-1.5 text-center", className)}>
       <VariadicCredit />
       <Footnote />
     </footer>
@@ -116,7 +111,7 @@ function RepoChips({
                   ? repo.fullName
                   : `${repo.fullName}, ${formatFull(repo.stars)} stars`
               }
-              className="flex h-8 cursor-pointer items-center rounded-lg bg-fill px-2.5 hover:bg-fill-2"
+              className="flex h-8 cursor-pointer items-center rounded-lg bg-fill px-2.5 hover:bg-fill-2 max-sm:h-10 max-sm:px-3"
             >
               <img
                 src={`https://github.com/${repo.fullName.slice(0, slash)}.png?size=32`}
@@ -145,7 +140,7 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   const add = (names: string[]) => void onAdd(names);
   return (
-    <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-20 text-[13px] leading-5 sm:px-8 sm:pb-14">
+    <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-6 text-[13px] leading-5 sm:px-8 sm:pb-14">
       <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
         {/* The mark above the name, so the name sits on the page's centre line, 14px over its capitals
@@ -188,7 +183,7 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
           )}
         </div>
       </main>
-      <Credit />
+      <Credit className="sm:absolute sm:right-8 sm:bottom-5 sm:left-8 sm:flex-row sm:justify-between sm:gap-1 sm:text-left" />
     </div>
   );
 }
@@ -213,7 +208,12 @@ function ZoomHint({ range, onReset }: { range: string | null; onReset: () => voi
       {range ? (
         <>
           <span>{range}</span>
-          <TextAction onClick={onReset}>Reset zoom</TextAction>
+          <TextAction
+            onClick={onReset}
+            className="max-lg:flex max-lg:h-8 max-lg:items-center max-lg:rounded-lg max-lg:bg-fill max-lg:px-3 max-lg:text-ink"
+          >
+            Reset zoom
+          </TextAction>
         </>
       ) : (
         <span className="text-ink-3">Drag across the chart to zoom in</span>
@@ -222,10 +222,36 @@ function ZoomHint({ range, onReset }: { range: string | null; onReset: () => voi
   );
 }
 
-/** The chart's exports: a column beside it, or a row under it on a phone. */
+/** A phone's exports: three buttons as wide as each other, across the page under the chart. */
+function PhoneExports({ actions, className }: { actions: ChartAction[]; className?: string }) {
+  return (
+    <div className={cx("grid grid-cols-3 gap-2", className)}>
+      {actions.map((action) => (
+        <button
+          key={action.title}
+          type="button"
+          title={action.title}
+          onClick={action.onClick}
+          className={cx(
+            "flex h-10 cursor-pointer items-center justify-center rounded-lg bg-fill whitespace-nowrap text-ink active:bg-fill-2",
+            action.className,
+          )}
+        >
+          {/* Lifted onto the button's centre, measured with the optical-spacing skill. */}
+          <span className="flex -translate-y-[0.3px] items-center gap-1.5">
+            {action.icon}
+            {action.label}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The chart's exports, in a column beside it. */
 function Exports({ actions, className }: { actions: ChartAction[]; className?: string }) {
   return (
-    <div className={cx("flex gap-4 lg:flex-col lg:items-start lg:gap-0", className)}>
+    <div className={cx("flex flex-col items-start", className)}>
       {actions.map((action) => (
         <button
           key={action.title}
@@ -355,32 +381,32 @@ export function App() {
       `${fileStem(data)}.png`,
     ).catch(flashImageFailed);
 
+  const scaleOptions = (
+    <Options
+      label="Scale"
+      value={view.scale}
+      options={[
+        ["linear", "Linear"],
+        ["log", "Log"],
+      ]}
+      onChange={(scale) => setView((v) => ({ ...v, scale }))}
+    />
+  );
+  const timelineOptions = (
+    <Options
+      label="Timeline"
+      value={view.align}
+      options={[
+        ["date", "By date"],
+        ["age", "Since first star"],
+      ]}
+      onChange={(align) => setView((v) => (v.align === align ? v : { ...v, align, range: null }))}
+    />
+  );
   const settings = ready.length > 0 && (
-    <dl className="mt-5 border-t border-fill-2 pt-4 lg:mt-7 lg:pt-5">
-      <Setting label="Scale">
-        <Options
-          label="Scale"
-          value={view.scale}
-          options={[
-            ["linear", "Linear"],
-            ["log", "Log"],
-          ]}
-          onChange={(scale) => setView((v) => ({ ...v, scale }))}
-        />
-      </Setting>
-      <Setting label="Timeline">
-        <Options
-          label="Timeline"
-          value={view.align}
-          options={[
-            ["date", "By date"],
-            ["age", "Since first star"],
-          ]}
-          onChange={(align) =>
-            setView((v) => (v.align === align ? v : { ...v, align, range: null }))
-          }
-        />
-      </Setting>
+    <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
+      <Setting label="Scale">{scaleOptions}</Setting>
+      <Setting label="Timeline">{timelineOptions}</Setting>
     </dl>
   );
 
@@ -417,9 +443,9 @@ export function App() {
     <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
       <TopBar className="max-lg:hidden" />
-      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 pb-7 lg:grid lg:grid-cols-[248px_minmax(0,1fr)_248px] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
+      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)_248px] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
         <aside>
-          <header className="flex h-7 items-center justify-between lg:h-5">
+          <header className="flex h-10 items-center justify-between lg:h-5">
             <h1 className="flex items-center">
               <a
                 href="/"
@@ -435,7 +461,7 @@ export function App() {
             </div>
           </header>
 
-          <div className="mt-4 lg:mt-6">
+          <div className="mt-3 lg:mt-6">
             <AddRepo onAdd={handleAdd} full={entries.length >= MAX_REPOS} />
           </div>
 
@@ -446,7 +472,7 @@ export function App() {
           {settings}
         </aside>
 
-        <main className="mt-5 lg:mt-0">
+        <main className="mt-4 lg:mt-0">
           {ready.length > 0 ? (
             <div className={cx("transition-opacity", loading && "opacity-70")}>
               <StarChart
@@ -462,7 +488,11 @@ export function App() {
                 range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
                 onReset={onReset}
               />
-              <Exports actions={actions} className="mt-3 justify-end lg:hidden" />
+              <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
+                {scaleOptions}
+                {timelineOptions}
+              </div>
+              <PhoneExports actions={actions} className="mt-4 lg:hidden" />
             </div>
           ) : loading ? (
             <ChartLoader />
@@ -471,15 +501,11 @@ export function App() {
               None of these repos loaded.
             </p>
           )}
-          <div className="mt-6 flex flex-col items-start gap-1 lg:hidden">
-            <VariadicCredit />
-            <Footnote />
-          </div>
         </main>
 
         {ready.length > 0 && <Exports actions={actions} className="max-lg:hidden" />}
       </div>
-      <Credit className="max-lg:hidden" />
+      <Credit className="px-4 pb-6 lg:absolute lg:right-8 lg:bottom-5 lg:left-8 lg:flex-row lg:justify-between lg:gap-1 lg:p-0 lg:text-left" />
     </div>
   );
 }

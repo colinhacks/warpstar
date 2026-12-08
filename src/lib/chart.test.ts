@@ -25,6 +25,10 @@ describe("dateTicks", () => {
     ]);
   });
 
+  it("ticks years on a narrow chart, where two ticks could have met as one", () => {
+    expect(labels("2020-03-07", "2026-12-04", 2)).toEqual(["2022", "2024", "2026"]);
+  });
+
   it("gives months their year on the first tick and each January", () => {
     expect(labels("2025-09-12", "2026-03-20", 7)).toEqual([
       "Oct 2025",

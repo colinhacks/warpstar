@@ -37,7 +37,7 @@ export const halo = (page: string) => ({
 });
 
 /**
- * The chart's background, axes, ticks, lines and line-end names, for an `<svg>` of the layout's size.
+ * The chart's background, rules, axes, ticks and lines, for an `<svg>` of the layout's size.
  * `children` draw over it in the plot's coordinates. `xTicks` defaults to all of the layout's.
  */
 export function ChartDrawing({
@@ -144,20 +144,6 @@ export function ChartDrawing({
             strokeLinecap: "round",
           },
           layout.paths.map((p) => h("path", { key: p.id, d: p.d, style: { stroke: p.color } })),
-        ),
-      ),
-      layout.endLabels.map((l) =>
-        h(
-          "text",
-          {
-            key: l.id,
-            x: l.x,
-            y: l.y,
-            dy: "0.35em",
-            fontSize: size.label,
-            style: { ...halo(colors.page), fill: l.color },
-          },
-          l.name,
         ),
       ),
       children,

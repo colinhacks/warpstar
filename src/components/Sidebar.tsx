@@ -159,7 +159,8 @@ export function AddRepo({
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           aria-invalid={error !== null}
           aria-describedby={error ? "add-error" : undefined}
-          autoFocus={large}
+          // A phone would open its keyboard over the examples under the field.
+          autoFocus={large && matchMedia("(pointer: fine)").matches}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -169,7 +170,7 @@ export function AddRepo({
             "block w-full bg-fill outline-none placeholder:text-ink-3 disabled:opacity-60",
             large
               ? "h-[52px] rounded-xl px-[18px] text-[17px]"
-              : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-[37px] pointer-coarse:text-base",
+              : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-10 max-lg:rounded-lg pointer-coarse:text-base",
             error
               ? "shadow-[inset_0_0_0_1px_var(--danger)]"
               : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
@@ -208,7 +209,7 @@ export function AddRepo({
                   onClick={() => pick(repo)}
                   className={cx(
                     "flex cursor-pointer items-center",
-                    large ? "h-9 rounded-lg px-3" : "h-7 rounded-[4px] px-1.5",
+                    large ? "h-9 rounded-lg px-3" : "h-7 rounded-[4px] px-1.5 max-lg:h-10",
                     i === active && "bg-fill",
                   )}
                 >
@@ -346,7 +347,7 @@ export function RepoList({
                     : `${entry.name}, ${formatFull(stars)} stars`
               }
               className={cx(
-                "flex h-7 max-w-full min-w-0 items-center rounded-md bg-fill pl-[7px]",
+                "flex h-7 max-w-full min-w-0 items-center rounded-md bg-fill pl-[7px] max-lg:h-8 max-lg:rounded-lg max-lg:pl-2.5",
                 entry.status === "error" && "shadow-[inset_0_0_0_1px_var(--danger)]",
               )}
             >
@@ -381,13 +382,25 @@ export function RepoList({
                 aria-label={`Remove ${entry.name}`}
                 title="Remove"
                 onClick={() => onRemove(entry.key)}
-                className="flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-r-md text-ink-3 hover:text-ink"
+                className="flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-r-md text-ink-3 hover:text-ink max-lg:h-8 max-lg:w-8"
               >
                 <CrossIcon className="translate-y-[1.7px]" />
               </button>
             </li>
           );
         })}
+        {entries.length > 1 && (
+          <li className="max-lg:ml-auto">
+            <button
+              type="button"
+              onClick={onClear}
+              // On a phone, at the row's far end, away from the last chip's remove button.
+              className="h-7 cursor-pointer text-ink-3 hover:text-ink max-lg:h-8 max-lg:px-1"
+            >
+              Clear all
+            </button>
+          </li>
+        )}
       </ul>
       {entries.map(
         (entry) =>
@@ -396,15 +409,6 @@ export function RepoList({
               {entry.name}: <Problem entry={entry} onRetry={() => onRetry(entry.key)} />
             </p>
           ),
-      )}
-      {entries.length > 1 && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="mt-1 block h-7 cursor-pointer text-ink-3 hover:text-ink"
-        >
-          Clear all
-        </button>
       )}
     </div>
   );
@@ -441,7 +445,11 @@ export function Options<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-[7px] bg-fill p-0.5">
+    <div
+      role="group"
+      aria-label={label}
+      className="flex rounded-[7px] bg-fill p-0.5 max-lg:rounded-[9px] max-lg:p-[3px]"
+    >
       {options.map(([option, text]) => (
         <button
           key={option}
@@ -449,13 +457,15 @@ export function Options<T extends string>({
           aria-pressed={value === option}
           onClick={() => onChange(option)}
           className={cx(
-            "h-[22px] cursor-pointer rounded-[5px] px-2 leading-[22px] whitespace-nowrap",
+            // 30px on a phone, in a 36px track.
+            "h-[22px] cursor-pointer rounded-[5px] px-2 leading-[22px] whitespace-nowrap max-lg:h-[30px] max-lg:flex-1 max-lg:rounded-[7px] max-lg:px-3 max-lg:leading-[30px]",
             value === option
               ? "bg-page text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.1)] dark:bg-fill-2 dark:shadow-none"
               : "text-ink-2 hover:text-ink",
           )}
         >
-          {text}
+          {/* Lifted onto the tab's centre, measured with the optical-spacing skill. */}
+          <span className="inline-block -translate-y-[0.3px]">{text}</span>
         </button>
       ))}
     </div>
@@ -489,7 +499,7 @@ export function ThemeToggle() {
       onClick={() => setTheme(next)}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
-      className={cx(quiet, "flex size-7 items-center justify-center")}
+      className={cx(quiet, "flex size-7 items-center justify-center max-lg:size-9")}
     >
       {/* Each lowered onto the sign-in label's capitals, measured with the optical-spacing skill. */}
       {next === "light" ? (
@@ -510,7 +520,12 @@ export function Account({ compact = false }: { compact?: boolean }) {
     <button
       type="button"
       onClick={signIn}
-      className={cx(quiet, "flex gap-2", compact ? "items-baseline" : "h-7 items-center")}
+      className={cx(
+        quiet,
+        "flex gap-2",
+        // A phone's taps land on a 36px box around the label; the label doesn't move.
+        compact ? "-my-2 items-baseline py-2" : "h-7 items-center",
+      )}
     >
       <GitHubMark className="size-3.5 shrink-0 translate-y-[0.45px] self-center" />
       {compact ? "Sign in" : "Sign in with GitHub"}
