@@ -5,6 +5,12 @@
 import { shortNames } from "../src/lib/labels.js";
 import { formatView, parseView, type View } from "../src/lib/view.js";
 
+/**
+ * The deployment's commit, in each image's URL: X and other crawlers keep a preview image by its URL for
+ * days, so a redesigned card needs a new one.
+ */
+const cardVersion = () => process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
+
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The tags a link to `view` on `origin` carries. */
@@ -14,7 +20,8 @@ export const shareTags = (view: View, origin: string) => {
   const names = view.repos;
   const list =
     names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
-  const image = `${origin}/api/og${query}`;
+  const version = cardVersion();
+  const image = `${origin}/api/og${query}${version ? `&v=${version}` : ""}`;
   const tags: Array<[string, string, string]> = [
     ["name", "description", `Daily star history of ${list}.`],
     ["property", "og:type", "website"],

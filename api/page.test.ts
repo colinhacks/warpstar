@@ -56,6 +56,17 @@ describe("GET /api/page", () => {
     expect(html).toContain("<title>Warpstar · GitHub star history</title>");
   });
 
+  it("puts the deployment's commit in the image's URL, so crawlers fetch a redesigned card", async () => {
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "8a08a66f00d");
+    stubPage(() => new Response(BUILT));
+    const { html } = await page("?repos=colinhacks/zod");
+    vi.unstubAllEnvs();
+    const image = "https://warpstar.dev/api/og?repos=colinhacks/zod&v=8a08a66";
+    expect(content(html, "og:image")).toEqual([image]);
+    expect(content(html, "twitter:image")).toEqual([image]);
+    expect(content(html, "og:url")).toEqual(["https://warpstar.dev/?repos=colinhacks/zod"]);
+  });
+
   it("names repos that share a name in full", async () => {
     stubPage(() => new Response(BUILT));
     const { html } = await page("?repos=a/zod,b/zod,c/swr");

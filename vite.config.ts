@@ -49,4 +49,7 @@ const api: Plugin = {
   },
 };
 
+// The commit in the page's preview image URL, as `api/page.ts` puts it in a link's (see there).
+process.env.VITE_CARD_VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 7);
+
 export default defineConfig({ plugins: [react(), tailwindcss(), api] });
