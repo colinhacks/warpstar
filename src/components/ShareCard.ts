@@ -11,6 +11,7 @@ import {
   type ChartOptions,
   type Measure,
 } from "../lib/chart.js";
+import { legendGrid } from "../lib/legend.js";
 import { XKCD_FONT } from "../lib/lettering.js";
 import { LIGHT } from "../lib/palette.js";
 import { ChartDrawing, halo } from "./ChartDrawing.js";
@@ -112,7 +113,7 @@ const LEGEND_SKETCH = "kirby-legend-sketch";
 /** Room over the chart's highest value for Warpstar's address, in the plot's top left corner. */
 const HEADROOM = 26;
 
-/** A view's chart over a legend naming each repo in full, centered, wrapping onto more lines as needed. */
+/** A view's chart over a legend naming each repo in full, centered, in even rows when one won't hold it. */
 const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
   const w = CARD_WIDTH / CHART_SCALE;
   const height = pxHeight / CHART_SCALE;
@@ -121,19 +122,12 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
     ...s,
     w: SWATCH + fonts.script(s.label, LARGE.label),
   }));
-  const lines: Array<typeof items> = [];
-  let used = 0;
-  for (const item of items) {
-    const line = lines.at(-1);
-    if (line && used + ITEM_GAP + item.w <= room) {
-      line.push(item);
-      used += ITEM_GAP + item.w;
-    } else {
-      lines.push([item]);
-      used = item.w;
-    }
-  }
-  const legend = lines.length * LEGEND_LINE + 8;
+  const grid = legendGrid(
+    items.map((item) => item.w),
+    room,
+    ITEM_GAP,
+  );
+  const legend = grid.rows * LEGEND_LINE + 8;
   const layout = layoutChart(chart, prepareSeries(chart.series, chart.align), {
     width: room,
     height: height - CHART_PAD.top - CHART_PAD.bottom - legend,
@@ -142,35 +136,33 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
     headroom: HEADROOM,
   });
   const top = height - CHART_PAD.bottom - legend + 8;
-  const keys = lines.flatMap((line, row) => {
-    const y = top + row * LEGEND_LINE + LEGEND_LINE / 2;
-    let x = (w - line.reduce((sum, item, i) => sum + item.w + (i ? ITEM_GAP : 0), 0)) / 2;
-    return line.flatMap((item) => {
-      const at = x;
-      x += item.w + ITEM_GAP;
-      return [
-        h("path", {
-          key: `${item.id}-swatch`,
-          d: `M${at + 2},${y}H${at + 18}`,
-          filter: `url(#${LEGEND_SKETCH})`,
-          strokeWidth: 4,
-          strokeLinecap: "round",
-          style: { stroke: item.color, fill: "none" },
-        }),
-        h(
-          "text",
-          {
-            key: item.id,
-            x: at + SWATCH,
-            y,
-            dy: "0.35em",
-            fontSize: LARGE.label,
-            style: { fill: LIGHT.ink },
-          },
-          item.label,
-        ),
-      ];
-    });
+  const left = (w - grid.width) / 2;
+  const keys = items.flatMap((item, i) => {
+    const cell = grid.cells[i] as { row: number; x: number };
+    const y = top + cell.row * LEGEND_LINE + LEGEND_LINE / 2;
+    const at = left + cell.x;
+    return [
+      h("path", {
+        key: `${item.id}-swatch`,
+        d: `M${at + 2},${y}H${at + 18}`,
+        filter: `url(#${LEGEND_SKETCH})`,
+        strokeWidth: 4,
+        strokeLinecap: "round",
+        style: { stroke: item.color, fill: "none" },
+      }),
+      h(
+        "text",
+        {
+          key: item.id,
+          x: at + SWATCH,
+          y,
+          dy: "0.35em",
+          fontSize: LARGE.label,
+          style: { fill: LIGHT.ink },
+        },
+        item.label,
+      ),
+    ];
   });
   return h(
     "svg",
