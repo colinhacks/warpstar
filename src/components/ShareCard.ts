@@ -27,14 +27,15 @@ const W = CARD_WIDTH / SCALE;
 const H = CARD_HEIGHT / SCALE;
 
 const SANS = '"Instrument Sans", sans-serif';
-/** The page's 640. resvg reads weights in hundreds only, and 600 finds the 640 instance it's given. */
-const BOLD = 600;
+/** The name's typeface and weight, as the page sets it. */
+const WORDMARK = "Geist, sans-serif";
+const WORDMARK_WEIGHT = 600;
 
 export interface CardFonts {
   /** Widths in the chart's handwriting, as the page measures them on a canvas. */
   script: Measure;
-  /** Widths in Instrument Sans at weight 640. */
-  sansBold: Measure;
+  /** Widths in the name's Geist at weight 600. */
+  wordmark: Measure;
 }
 
 const frame = (...children: ReactNode[]) =>
@@ -60,11 +61,11 @@ const genericCard = (fonts: CardFonts) => {
   const size = 72;
   const k = size / 44;
   const logo = 48 * k;
-  const gap = 7.7 * k;
+  const gap = 7.6 * k;
   const taglineSize = 15 * k;
   const taglineGap = 12 * k;
   const track = -0.03;
-  const word = fonts.sansBold(NAME, size) + NAME.length * track * size;
+  const word = fonts.wordmark(NAME, size) + NAME.length * track * size;
   const top = (H - (logo + gap + size + taglineGap + taglineSize)) / 2;
   const nameY = top + logo + gap + size / 2;
   return frame(
@@ -72,13 +73,13 @@ const genericCard = (fonts: CardFonts) => {
     h(
       "text",
       {
-        // Shifted 1.2px left at the page's size, as the page shifts its name to centre the ink.
-        x: (W - word) / 2 - 1.2 * k,
+        // Shifted 0.6px left at the page's size, as the page shifts its name to centre the ink.
+        x: (W - word) / 2 - 0.6 * k,
         y: nameY,
-        // Instrument Sans' capitals centered on the line, measured from the rendered card.
-        dy: "0.37em",
-        fontFamily: SANS,
-        fontWeight: BOLD,
+        // Geist's capitals, 0.71em tall, centered on the line.
+        dy: "0.355em",
+        fontFamily: WORDMARK,
+        fontWeight: WORDMARK_WEIGHT,
         fontSize: size,
         letterSpacing: track * size,
         style: { fill: LIGHT.ink },

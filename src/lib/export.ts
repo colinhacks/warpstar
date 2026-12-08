@@ -72,7 +72,7 @@ const measureIn =
 
 const FONTS: CardFonts = {
   script: measureIn((size) => `${size}px ${XKCD_FONT}`),
-  sansBold: measureIn((size) => `640 ${size}px "Instrument Sans"`),
+  wordmark: measureIn((size) => `600 ${size}px Geist`),
 };
 
 /**

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { configDefaults } from "vitest/config";
 
 /** Serves the Vercel functions in `api/` during `vite dev`, one file per path, as Vercel does. */
 const api: Plugin = {
@@ -52,4 +53,8 @@ const api: Plugin = {
 // The commit in the page's preview image URL, as `api/page.ts` puts it in a link's (see there).
 process.env.VITE_CARD_VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 7);
 
-export default defineConfig({ plugins: [react(), tailwindcss(), api] });
+export default defineConfig({
+  plugins: [react(), tailwindcss(), api],
+  // Frizz threads' worktrees sit in `.frizz/`, each with its own copy of the tests.
+  test: { exclude: [...configDefaults.exclude, ".frizz/**"] },
+});

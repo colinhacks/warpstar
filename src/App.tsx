@@ -144,11 +144,11 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
       <TopBar />
       <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
         {/* The mark above the name, so the name sits on the page's centre line, 14px over its capitals
-            (the name's line box starts 6.3px above them). The name's tracking trims after its last
-            letter too, which leaves its ink 1.2px right of centre. */}
+            (the name's line box starts 6.4px above them). The name's tracking trims after its last
+            letter too, which leaves its ink 0.6px right of centre. */}
         <h1 className="flex flex-col items-center">
           <LogoMark className="size-12 shrink-0" />
-          <span className="mt-[7.7px] -translate-x-[1.2px] text-[44px] leading-none font-[640] tracking-[-0.03em]">
+          <span className="mt-[7.6px] -translate-x-[0.6px] font-wordmark text-[44px] leading-none font-semibold tracking-[-0.03em]">
             Warpstar
           </span>
           <span className="mt-3 text-[15px] text-ink-3">
@@ -449,9 +449,9 @@ export function App() {
             <h1 className="flex items-center">
               <a
                 href="/"
-                className="inline-flex items-center gap-1.5 text-base leading-5 font-[640] tracking-[-0.015em]"
+                className="inline-flex items-center gap-1.5 font-wordmark text-base leading-5 font-semibold tracking-[-0.015em]"
               >
-                <LogoMark className="size-5 shrink-0" />
+                <LogoMark className="size-5 shrink-0 -translate-y-[0.7px]" />
                 Warpstar
               </a>
             </h1>
