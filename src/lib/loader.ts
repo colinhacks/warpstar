@@ -52,15 +52,55 @@ const readStored = async (name: string, signal?: AbortSignal): Promise<RepoData 
   }
 };
 
+type ServerLoad = { data: RepoData } | { error: string; message?: string };
+
+/**
+ * A signed-in visitor's load through `/api/repo` on their token, which stores the answer for everyone,
+ * reporting each page of progress as the function streams it. Null when the function didn't answer.
+ */
+const loadOnServer = async (
+  name: string,
+  token: string,
+  { signal, onProgress }: LoadOptions,
+): Promise<ServerLoad | null> => {
+  const response = await fetch(`/api/repo?name=${encodeURIComponent(name.toLowerCase())}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+  });
+  if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("ndjson")) {
+    return null;
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffered += value ?? "";
+    const lines = buffered.split("\n");
+    buffered = lines.pop() ?? "";
+    for (const line of lines.filter(Boolean)) {
+      const message = JSON.parse(line) as ServerLoad | { progress: [number, number] };
+      if ("progress" in message) {
+        onProgress?.(...message.progress);
+      } else {
+        return message;
+      }
+    }
+    if (done) {
+      return null;
+    }
+  }
+};
+
 const newest = (...copies: Array<RepoData | null>) =>
   copies.reduce<RepoData | null>((a, b) => (b && (!a || b.fetchedAt > a.fetchedAt) ? b : a), null);
 
 /**
  * Loads a repo from the browser cache, then:
  *
- * - for a signed-in visitor, from the box's copy when it's fresh, else from GitHub on their own rate
- *   limit, asking only for the weeks since the newest copy, so Warpstar's own requests go to visitors
- *   who haven't signed in;
+ * - for a signed-in visitor, from the box's copy when it's fresh, else through Warpstar's `/api/repo`
+ *   on their own rate limit, which stores what GitHub answers for everyone after them, so Warpstar's
+ *   own requests go to visitors who haven't signed in. Should that fail, straight from GitHub on their
+ *   token, asking only for the weeks since the newest copy;
  * - for everyone else, or a signed-in visitor whose limit is used up, from Warpstar's `/api/repo`, then
  *   straight from GitHub on the visitor's own limit.
  */
@@ -85,13 +125,31 @@ export const loadRepo = async (name: string, options: LoadOptions): Promise<Repo
       writeCache(name, stored);
       return stored;
     }
+    let result: ServerLoad | null = null;
     try {
-      const data = await direct(token, newest(stored, cached));
-      writeCache(name, data);
-      return data;
+      result = await loadOnServer(name, token, options);
     } catch (error) {
-      if (!(error instanceof GitHubError) || error.kind !== "rate_limited") {
+      if (options.signal?.aborted) {
         throw error;
+      }
+    }
+    if (result && "data" in result) {
+      writeCache(name, result.data);
+      return result.data;
+    }
+    if (result?.error === "not_found") {
+      throw new GitHubError("not_found", result.message ?? "Repository not found.");
+    }
+    // The function didn't answer: GitHub straight from the browser, on the same token.
+    if (result?.error !== "rate_limited") {
+      try {
+        const data = await direct(token, newest(stored, cached));
+        writeCache(name, data);
+        return data;
+      } catch (error) {
+        if (!(error instanceof GitHubError) || error.kind !== "rate_limited") {
+          throw error;
+        }
       }
     }
   }

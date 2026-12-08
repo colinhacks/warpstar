@@ -143,6 +143,56 @@ describe("GET /api/repo from the box", () => {
   });
 });
 
+describe("GET /api/repo on a signed-in visitor's token", () => {
+  const zod = () =>
+    GET(
+      new Request("http://localhost/api/repo?name=colinhacks/zod", {
+        headers: { Authorization: "Bearer visitor-token" },
+      }),
+    );
+  const lines = async (response: Response) =>
+    (await response.text())
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+  it("asks GitHub on that token, stores the answer, streams its progress, and is never cached", async () => {
+    stubGitHub((url) => (url.pathname.endsWith("/history") ? Response.json([]) : zodRepo()));
+    const response = await zod();
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Vercel-CDN-Cache-Control")).toBeNull();
+    const sent = await lines(response);
+    expect(sent.some((line) => "progress" in line)).toBe(true);
+    expect((sent.at(-1)!.data as RepoData).meta.stars).toBe(2);
+    expect(writeRepo).toHaveBeenCalledWith(
+      "colinhacks/zod",
+      expect.objectContaining({ meta: expect.objectContaining({ stars: 2 }) }),
+    );
+    for (const [, init] of vi.mocked(fetch).mock.calls) {
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer visitor-token");
+    }
+  });
+
+  it("answers a spent limit with the error, not an older copy, and leaves Warpstar's own budget alone", async () => {
+    vi.mocked(readRepo).mockResolvedValue(stored(FRESH_MS + 60_000));
+    const inAnHour = String(Math.floor(Date.now() / 1000) + 3600);
+    stubGitHub(() =>
+      Response.json(
+        { message: "API rate limit exceeded" },
+        {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": inAnHour },
+        },
+      ),
+    );
+    expect((await lines(await zod())).at(-1)?.error).toBe("rate_limited");
+    vi.mocked(readRepo).mockResolvedValue(null);
+    stubGitHub((url) => (url.pathname.endsWith("/history") ? Response.json([]) : zodRepo()));
+    const response = await GET(new Request("http://localhost/api/repo?name=colinhacks/zod"));
+    expect(response.status).toBe(200);
+  });
+});
+
 describe("GET /api/repo", () => {
   it("returns the history with an edge cache header", async () => {
     stubGitHub((url) =>

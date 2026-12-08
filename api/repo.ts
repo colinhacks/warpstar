@@ -8,9 +8,43 @@ export { FRESH_MS } from "./_load.js";
 const EDGE = "max-age=3600, stale-while-revalidate=86400";
 
 /**
+ * A signed-in visitor's load, on their token, as lines of JSON: `{"progress":[done,total]}` for each
+ * page GitHub answers, so the page can show how far along it is, then `{"data":…}` or
+ * `{"error":…,"message":…}`. Never cached.
+ */
+const streamed = (name: string, token: string) => {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: unknown) =>
+        controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      try {
+        const loaded = await loadRepo(name, {
+          token,
+          onProgress: (done, total) => send({ progress: [done, total] }),
+        });
+        send(
+          "data" in loaded
+            ? { data: loaded.data }
+            : { error: loaded.error.kind, message: loaded.error.message },
+        );
+      } catch {
+        send({ error: "failed", message: "Couldn't load the repo." });
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+  });
+};
+
+/**
  * GET /api/repo?name=owner/repo: a repo's metadata and daily star history, cached at the edge and in the
- * box. With `&stored`, the box's copy however old, or a 404 without asking GitHub: a signed-in visitor
- * reads the rest on their own rate limit.
+ * box. With `&stored`, the box's copy however old, or a 404 without asking GitHub. With a signed-in
+ * visitor's token as `Authorization: Bearer …`, GitHub is asked on their rate limit rather than
+ * Warpstar's, and what it answers is stored all the same, streamed with its progress (`streamed`); the
+ * token is used for that request's calls only.
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -23,6 +57,10 @@ export async function GET(request: Request) {
     return stored
       ? json(stored, 200, "max-age=300")
       : json({ error: "not_stored", message: "Not stored yet." }, 404, "max-age=60");
+  }
+  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if (token) {
+    return streamed(name, token);
   }
   try {
     const loaded = await loadRepo(name);

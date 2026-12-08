@@ -121,12 +121,49 @@ describe("loadRepo", () => {
       ]);
     });
 
-    it("reads the rest from GitHub on the visitor's token, not Warpstar's", async () => {
+    const ndjson = (...lines: unknown[]) =>
+      new Response(lines.map((line) => JSON.stringify(line)).join("\n") + "\n", {
+        headers: { "Content-Type": "application/x-ndjson" },
+      });
+
+    it("loads through Warpstar's function on the visitor's token, which stores it, with its progress", async () => {
+      const fetch = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("&stored")) {
+          return Response.json({ error: "not_stored" }, { status: 404 });
+        }
+        return url.startsWith("/api/")
+          ? ndjson({ progress: [1, 2] }, { progress: [2, 2] }, { data })
+          : Response.json({}, { status: 500 });
+      });
+      vi.stubGlobal("fetch", fetch);
+      const progress: Array<[number, number]> = [];
+      const result = await loadRepo("react/react", {
+        getToken: token,
+        onProgress: (done, total) => progress.push([done, total]),
+      });
+      expect(result).toEqual(data);
+      expect(progress).toEqual([
+        [1, 2],
+        [2, 2],
+      ]);
+      const calls = fetch.mock.calls.map(([u, init]) => [String(u), init] as const);
+      expect(calls.map(([u]) => u)).toEqual([
+        "/api/repo?name=react%2Freact&stored",
+        "/api/repo?name=react%2Freact",
+      ]);
+      expect(new Headers(calls[1]![1]?.headers).get("Authorization")).toBe("Bearer visitor-token");
+    });
+
+    it("reads GitHub straight from the browser, on the same token, when the function doesn't answer", async () => {
       const stored = { ...data, fetchedAt: Date.now() - 8 * 3_600_000 };
       const fetch = vi.fn(async (input: string | URL | Request) => {
         const url = String(input);
-        if (url.startsWith("/api/")) {
+        if (url.endsWith("&stored")) {
           return Response.json(stored);
+        }
+        if (url.startsWith("/api/")) {
+          return Response.json({ error: "failed" }, { status: 500 });
         }
         return url.includes("/stargazers/history")
           ? Response.json([], {
@@ -138,9 +175,6 @@ describe("loadRepo", () => {
       const result = await loadRepo("react/react", { getToken: token });
       expect(result.meta.stars).toBe(3);
       const calls = fetch.mock.calls as unknown as Array<[string, RequestInit | undefined]>;
-      expect(calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/"))).toEqual([
-        "/api/repo?name=react%2Freact&stored",
-      ]);
       const github = calls.filter(([u]) => String(u).startsWith("https://api.github.com"));
       expect(github).toHaveLength(2);
       for (const [, init] of github) {
