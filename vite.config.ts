@@ -1,13 +1,20 @@
 import { existsSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { configDefaults } from "vitest/config";
 
 /** Serves the Vercel functions in `api/` during `vite dev`, one file per path, as Vercel does. */
 const api: Plugin = {
   name: "kirby-api",
   configureServer(server) {
+    // Vercel hands its functions every variable in process.env, and `vercel env pull .env.local`
+    // writes them for development, but Vite loads `.env*` files only into import.meta.env. The
+    // shell's own variables win.
+    const { mode, envDir, root } = server.config;
+    for (const [key, value] of Object.entries(loadEnv(mode, envDir || root, ""))) {
+      process.env[key] ??= value;
+    }
     server.middlewares.use("/api", async (req, res, next) => {
       const url = new URL(req.originalUrl ?? "/", `http://${req.headers.host}`);
       // Like Vercel: one function per file, and none for helpers starting with "_".
