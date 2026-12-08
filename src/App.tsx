@@ -18,6 +18,7 @@ import {
   ThemeToggle,
   VariadicCredit,
 } from "./components/Sidebar";
+import { ChartLegend } from "./components/ChartLegend";
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
@@ -524,6 +525,11 @@ export function App() {
             </div>
           </div>
           <div className={cx(!charted && "invisible")} inert={!charted}>
+            <ChartLegend
+              items={entries
+                .filter((e) => e.status !== "error")
+                .map((e) => ({ key: e.key, name: e.name, color: seriesColor(e.slot) }))}
+            />
             <ZoomHint
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
               onReset={onReset}
