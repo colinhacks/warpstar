@@ -10,7 +10,7 @@ import * as sql from "./_queries.js";
 
 /**
  * How long a box answer may take before Warpstar goes to GitHub instead. Production's main never idles
- * (AGENTS.md), and a preview's branch waking from idle (5 to 8 s) misses it once.
+ * (AGENTS.md), and a preview's branch waking from idle takes about 3 s of it.
  */
 const BUDGET_MS = 4000;
 
