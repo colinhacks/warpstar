@@ -2,10 +2,10 @@
 // (Homebrew's `postgresql`), with Reylo's migrations deployed. Skipped where there are none.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import type { RepoData } from "../src/lib/github";
 
 const has = (bin: string) => {
@@ -113,4 +113,36 @@ describe.skipIf(!has("initdb") || !has("pg_ctl"))("_db on Postgres", () => {
     expect((await db.searchRepos("y_v"))?.map((r) => r.fullName)).toEqual(["acme/my_vercel"]);
     expect(await db.searchRepos("y%v")).toEqual([]);
   });
+});
+
+test("leaves a box that failed to answer alone for a while", async () => {
+  let connections = 0;
+  // A box that hangs up on every connection.
+  const server = createServer((socket) => {
+    connections++;
+    socket.destroy();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const url = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = `postgres://postgres@127.0.0.1:${port}/postgres?sslmode=disable`;
+  vi.resetModules();
+  const db = await import("./_db");
+  const now = vi.spyOn(Date, "now");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await db.searchRepos("react")).toBeNull();
+    const tried = connections;
+    expect(tried).toBeGreaterThan(0);
+    expect(await db.readRepo("vercel/swr")).toBeNull();
+    expect(connections).toBe(tried);
+
+    now.mockReturnValue(Date.now() + 11_000);
+    expect(await db.searchRepos("react")).toBeNull();
+    expect(connections).toBeGreaterThan(tried);
+  } finally {
+    vi.restoreAllMocks();
+    process.env.DATABASE_URL = url;
+    server.close();
+  }
 });

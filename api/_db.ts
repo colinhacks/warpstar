@@ -2,17 +2,30 @@
 // repo field's autocomplete searches. The queries are `api/sql/*.sql`, typed by Reylo into
 // `api/_queries.ts`. A preview reads its own branch of the database (`api/_database-url.ts`). Every call
 // fails soft: with no DATABASE_URL, or the box slow or down, Warpstar reads from GitHub as it would
-// without it.
-import { Postgres } from "kybersql";
+// without it, and an instance the box failed to answer leaves it alone for PAUSE_MS.
+import { Postgres, PostgresError } from "kybersql";
 import type { RepoData } from "../src/lib/github.js";
 import { databaseUrl } from "./_database-url.js";
 import * as sql from "./_queries.js";
 
 /**
- * How long a box answer may take before Warpstar goes to GitHub instead. Long enough for the box to wake
- * a stopped database (1.4 s on Warpstar's box) and connect, which a quieter site meets on most visits.
+ * How long a box answer may take before Warpstar goes to GitHub instead. Production's main never idles
+ * (AGENTS.md), and a preview's branch waking from idle (5 to 8 s) misses it once.
  */
 const BUDGET_MS = 4000;
+
+/**
+ * How long an instance leaves the box alone after it failed to answer, so an outage costs one request
+ * the budget rather than every call in every request. Longer than a preview's branch takes to wake, so
+ * the next try finds it awake.
+ */
+const PAUSE_MS = 10_000;
+
+let pausedUntil = 0;
+
+/** Whether an error says the box is in trouble, rather than that it refused this query's SQL or data. */
+const boxFailed = (error: unknown) =>
+  !(error instanceof PostgresError && /^(22|23|42)/.test(error.code));
 
 let db: Postgres | null | undefined;
 
@@ -31,16 +44,17 @@ const client = () => {
   return db;
 };
 
-/** What `query` answers, or null when there's no box or it didn't answer in time. */
+/** What `query` answers, or null when there's no box, or it didn't answer in time or lately. */
 const run = async <T>(query: (pg: Postgres) => Promise<T>): Promise<T | null> => {
   const pg = client();
-  if (!pg) {
+  if (!pg || Date.now() < pausedUntil) {
     return null;
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
       console.error(`kirby db: no answer within ${BUDGET_MS} ms`);
+      pausedUntil = Date.now() + PAUSE_MS;
       resolve(null);
     }, BUDGET_MS);
   });
@@ -48,6 +62,9 @@ const run = async <T>(query: (pg: Postgres) => Promise<T>): Promise<T | null> =>
     return await Promise.race([query(pg), late]);
   } catch (error) {
     console.error("kirby db:", error instanceof Error ? error.message : error);
+    if (boxFailed(error)) {
+      pausedUntil = Date.now() + PAUSE_MS;
+    }
     return null;
   } finally {
     clearTimeout(timer);
