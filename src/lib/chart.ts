@@ -203,7 +203,15 @@ export const layoutChart = (
     height,
     size,
     measure,
-  }: { width: number; height: number; size: typeof LARGE; measure: Measure },
+    headroom = 0,
+  }: {
+    width: number;
+    height: number;
+    size: typeof LARGE;
+    measure: Measure;
+    /** Empty space at the top of the plot, over its highest value, that the y axis runs up through. */
+    headroom?: number;
+  },
 ) => {
   const [x0, x1] = domain[1] > domain[0] ? domain : [domain[0] - 1, domain[1] + 1];
 
@@ -240,7 +248,7 @@ export const layoutChart = (
   const yTickText = formatTicks(yTicks);
   const names = shortNames(series.map((s) => s.label));
   const margin = {
-    top: 16,
+    top: 16 + headroom,
     // Room for each repo's name where its line ends.
     right: 14 + Math.max(0, ...names.map((n) => measure(n, size.label))),
     bottom: 36,
@@ -323,6 +331,7 @@ export const layoutChart = (
     width,
     height,
     size,
+    headroom,
     x0,
     x1,
     margin,

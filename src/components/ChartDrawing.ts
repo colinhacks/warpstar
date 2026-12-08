@@ -92,7 +92,7 @@ export function ChartDrawing({
           strokeLinecap: "round",
           style: { stroke: colors.ink },
         },
-        h("path", { d: `M0,-6V${innerH}H${innerW + 6}`, strokeWidth: 3 }),
+        h("path", { d: `M0,${-6 - layout.headroom}V${innerH}H${innerW + 6}`, strokeWidth: 3 }),
         // A tick where each label meets its axis.
         h("path", {
           d: [

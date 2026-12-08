@@ -1,6 +1,6 @@
-// The shared image: a view's chart, drawn by the page's own `ChartDrawing` in the light theme, over a
-// legend naming each repo, for the link preview (`api/og.ts`) and the page's PNG download; or, for a
-// link with no repos, the landing page's title.
+// The shared image: a view's chart, drawn by the page's own `ChartDrawing` in the light theme with
+// Warpstar's address in its top left corner, over a legend naming each repo, for the link preview
+// (`api/og.ts`) and the page's PNG download; or, for a link with no repos, the landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
 // imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import {
 } from "../lib/chart.js";
 import { XKCD_FONT } from "../lib/lettering.js";
 import { LIGHT } from "../lib/palette.js";
-import { ChartDrawing } from "./ChartDrawing.js";
+import { ChartDrawing, halo } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
 /** The link preview's size in pixels: X's and Open Graph's large card. */
@@ -103,11 +103,13 @@ const genericCard = (fonts: CardFonts) => {
 
 /** The chart is laid out at half size and drawn at 2x, so its lettering reads in a feed. */
 const CHART_SCALE = 2;
-const CHART_PAD = { top: 22, right: 24, bottom: 18, left: 24 };
+const CHART_PAD = { top: 14, right: 24, bottom: 18, left: 24 };
 const LEGEND_LINE = 26;
 const SWATCH = 26;
 const ITEM_GAP = 22;
 const LEGEND_SKETCH = "kirby-legend-sketch";
+/** Room over the chart's highest value for Warpstar's address, in the plot's top left corner. */
+const HEADROOM = 26;
 
 /** A view's chart over a legend naming each repo in full, centered, wrapping onto more lines as needed. */
 const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
@@ -136,6 +138,7 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
     height: height - CHART_PAD.top - CHART_PAD.bottom - legend,
     size: LARGE,
     measure: fonts.script,
+    headroom: HEADROOM,
   });
   const top = height - CHART_PAD.bottom - legend + 8;
   const keys = lines.flatMap((line, row) => {
@@ -197,7 +200,22 @@ const chartCard = (chart: ChartOptions, fonts: CardFonts, pxHeight: number) => {
     h(
       "g",
       { transform: `translate(${CHART_PAD.left},${CHART_PAD.top})` },
-      h(ChartDrawing, { layout, colors: { ink: LIGHT.ink, page: LIGHT.page } }),
+      h(
+        ChartDrawing,
+        { layout, colors: { ink: LIGHT.ink, page: LIGHT.page } },
+        // In the headroom, which no line reaches, ringed in white in case a rule runs under it.
+        h(
+          "text",
+          {
+            x: 12,
+            y: -HEADROOM / 2 - 3,
+            dy: "0.35em",
+            fontSize: LARGE.value,
+            style: { ...halo(LIGHT.page), fill: LIGHT.ink3 },
+          },
+          "warpstar.dev",
+        ),
+      ),
     ),
     ...keys,
   );
