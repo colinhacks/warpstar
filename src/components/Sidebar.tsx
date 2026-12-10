@@ -18,8 +18,9 @@ import { ChevronIcon, CrossIcon, cx, GitHubMark, MoonIcon, StarIcon, SunIcon } f
 
 // The sidebar's pieces, top to bottom: the add field, the repos as chips that are the chart's
 // legend, and the settings; then the account, which sits in the page's top bar. Rows are 28px on a
-// 13px/20px line, the settings' 32px for their tracks. Marks beside a name (the key, the ×) sit on
-// its lowercase letters, about 1.7px under the row's centre.
+// 13px/20px line, the settings' 32px for their tracks. A mark beside a name (the key) sits on its
+// lowercase letters, about 1.7px under the row's centre; one beside a count (the star, the ×) on its
+// figures, about 0.4px under.
 
 const quiet = "cursor-pointer text-ink-2 hover:text-ink";
 
@@ -390,7 +391,7 @@ export function RepoList({
                 onClick={() => onRemove(entry.key)}
                 className="flex h-7 w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-r-md text-ink-3 hover:text-ink max-lg:h-8 max-lg:w-8"
               >
-                <CrossIcon className="translate-y-[1.7px]" />
+                <CrossIcon className="translate-y-[0.4px]" />
               </button>
             </li>
           );

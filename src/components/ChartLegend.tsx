@@ -41,8 +41,9 @@ export function ChartLegend({
             height="10"
             viewBox="0 0 20 10"
             aria-hidden
-            // Centered on the names' lowercase letters, measured with the optical-spacing skill.
-            className="shrink-0 translate-y-[0.6px] overflow-visible"
+            // Centered on the names' lowercase letters, measured with the optical-spacing skill at
+            // each of the names' two sizes.
+            className="shrink-0 translate-y-[0.35px] overflow-visible sm:translate-y-[0.85px]"
           >
             <defs>
               {/* In the swatch's own units: a flat line's box is zero tall, so a box-relative region holds nothing. */}

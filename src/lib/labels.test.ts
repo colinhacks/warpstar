@@ -15,6 +15,19 @@ describe("spreadLabels", () => {
     expect(placed[0]).toBeLessThan(placed[2]!);
   });
 
+  it("moves a crowded pair apart around its middle, not all one way", () => {
+    expect(spreadLabels([100, 108], 20, 0, 400)).toEqual([94, 114]);
+    expect(spreadLabels([100, 100, 100], 20, 0, 400)).toEqual([80, 100, 120]);
+  });
+
+  it("spreads a crowd from its middle while leaving a label clear of it alone", () => {
+    expect(spreadLabels([10, 100, 104, 300], 20, 0, 400)).toEqual([10, 92, 112, 300]);
+  });
+
+  it("keeps a pile at the top edge inside the bounds", () => {
+    expect(spreadLabels([0, 2, 1], 20, 0, 200)).toEqual([0, 40, 20]);
+  });
+
   it("keeps a pile at the bottom edge inside the bounds", () => {
     const placed = spreadLabels([198, 199, 200], 20, 0, 200);
     expect(Math.max(...placed)).toBeLessThanOrEqual(200);

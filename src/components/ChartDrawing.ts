@@ -3,6 +3,7 @@
 // since Vercel's function builder follows a function's imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, Fragment, type ReactNode } from "react";
 import type { ChartLayout } from "../lib/chart.js";
+import { FIGURES_DY, NAME_DY } from "../lib/lettering.js";
 
 /**
  * The ids of a drawing's sketch filter and plot clip, from a prefix unique to the drawing: a page that
@@ -117,7 +118,7 @@ export function ChartDrawing({
             key: t.value,
             x: -12,
             y: yOf(t.value),
-            dy: "0.35em",
+            dy: FIGURES_DY,
             textAnchor: "end",
             fontSize: size.tick,
             style: text,
@@ -161,7 +162,7 @@ export function ChartDrawing({
             key: l.id,
             x: l.x,
             y: l.y,
-            dy: "0.35em",
+            dy: NAME_DY,
             fontSize: size.label,
             style: { ...halo(colors.page), fill: l.color },
           },

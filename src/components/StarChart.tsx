@@ -19,7 +19,7 @@ import {
 import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
-import { XKCD_FONT } from "../lib/lettering";
+import { FIGURES_DY, XKCD_FONT } from "../lib/lettering";
 import { ChartDrawing, halo, sketchId } from "./ChartDrawing";
 
 export type { ChartSeries };
@@ -281,7 +281,7 @@ function StarChartImpl({
                         key={v.id}
                         x={readout.x}
                         y={v.y}
-                        dy="0.35em"
+                        dy={FIGURES_DY}
                         textAnchor={readout.anchor}
                         fontSize={size.value}
                         style={{ ...halo(COLORS.page), fill: v.color }}

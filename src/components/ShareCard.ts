@@ -13,7 +13,7 @@ import {
   type Measure,
 } from "../lib/chart.js";
 import { legendGrid } from "../lib/legend.js";
-import { XKCD_FONT } from "../lib/lettering.js";
+import { NAME_DY, XKCD_FONT } from "../lib/lettering.js";
 import { LIGHT } from "../lib/palette.js";
 import type { View } from "../lib/view.js";
 import { ChartDrawing, halo } from "./ChartDrawing.js";
@@ -196,7 +196,7 @@ const chartCard = (
           key: item.id,
           x: x + SWATCH,
           y,
-          dy: "0.35em",
+          dy: NAME_DY,
           fontSize: LARGE.label,
           style: { fill: LIGHT.ink },
         },
@@ -242,7 +242,7 @@ const chartCard = (
           {
             x: 12,
             y: -HEADROOM / 2 - 3,
-            dy: "0.35em",
+            dy: NAME_DY,
             fontSize: LARGE.value,
             style: { ...halo(LIGHT.page), fill: LIGHT.ink3 },
           },

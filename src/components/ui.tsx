@@ -14,7 +14,8 @@ export function GitHubMark({ className }: { className?: string }) {
 export function CrossIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 8 8" width="8" height="8" className={className} aria-hidden="true">
-      <path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      {/* A 1.15px pen, as the star's outline and the figures beside it are drawn. */}
+      <path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
     </svg>
   );
 }
