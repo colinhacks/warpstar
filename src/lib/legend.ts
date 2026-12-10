@@ -1,4 +1,7 @@
-/** A legend laid out as a grid: each item's row and its left edge from the grid's, and the grid's width. */
+/**
+ * A legend laid out as a grid: each item's row and its left edge from the grid's, and the grid's width.
+ * A last row with fewer items than columns sits centered under the rest.
+ */
 export interface LegendGrid {
   cells: Array<{ row: number; x: number }>;
   rows: number;
@@ -12,13 +15,19 @@ const grid = (widths: number[], columns: number, gap: number): LegendGrid => {
   const lefts = columnWidths.map((_, c) =>
     columnWidths.slice(0, c).reduce((sum, w) => sum + w + gap, 0),
   );
+  const width = columnWidths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, columns - 1);
+  const short = widths.length % columns;
+  // The short row's own width, from its first column's left to its last column's right.
+  const shortWidth = short ? (lefts[short - 1] as number) + (columnWidths[short - 1] as number) : 0;
+  const lastRow = Math.floor((widths.length - 1) / columns);
   return {
-    cells: widths.map((_, i) => ({
-      row: Math.floor(i / columns),
-      x: lefts[i % columns] as number,
-    })),
+    cells: widths.map((_, i) => {
+      const row = Math.floor(i / columns);
+      const shift = short && row === lastRow ? (width - shortWidth) / 2 : 0;
+      return { row, x: (lefts[i % columns] as number) + shift };
+    }),
     rows: Math.ceil(widths.length / columns),
-    width: columnWidths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, columns - 1),
+    width,
   };
 };
 

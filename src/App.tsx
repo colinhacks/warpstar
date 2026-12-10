@@ -20,6 +20,7 @@ import {
 } from "./components/Sidebar";
 import { ChartLegend } from "./components/ChartLegend";
 import { ImageExport } from "./components/ImageExport";
+import type { LegendPlace } from "./components/ShareCard";
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
@@ -405,9 +406,9 @@ export function App() {
     domain,
     zoomed,
   };
-  const saveImage = (size: ImageSize) => {
+  const saveImage = (size: ImageSize, legend: LegendPlace) => {
     setExporting(false);
-    downloadImage(imageChart, `${fileStem(data)}.png`, size).catch(flashImageFailed);
+    downloadImage(imageChart, `${fileStem(data)}.png`, size, legend).catch(flashImageFailed);
   };
 
   const scaleOptions = (

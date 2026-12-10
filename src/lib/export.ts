@@ -1,7 +1,13 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { CARD_WIDTH, DOWNLOAD_HEIGHT, ShareCard, type CardFonts } from "../components/ShareCard";
+import {
+  CARD_WIDTH,
+  DOWNLOAD_HEIGHT,
+  ShareCard,
+  type CardFonts,
+  type LegendPlace,
+} from "../components/ShareCard";
 import type { ChartOptions } from "./chart";
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
@@ -92,12 +98,19 @@ export const downloadImage = async (
   chart: ChartOptions,
   filename: string,
   { width, height }: ImageSize = DEFAULT_IMAGE_SIZE,
+  legend?: LegendPlace,
 ) => {
   const host = document.createElement("div");
   const root = createRoot(host);
   flushSync(() =>
     root.render(
-      createElement(ShareCard, { chart, fonts: CARD_FONTS, pxWidth: width, pxHeight: height }),
+      createElement(ShareCard, {
+        chart,
+        fonts: CARD_FONTS,
+        pxWidth: width,
+        pxHeight: height,
+        legend,
+      }),
     ),
   );
   const svg = host.firstElementChild as SVGSVGElement;

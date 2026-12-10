@@ -262,7 +262,7 @@ export function ShareCard({
   fonts,
   pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
-  legend = "ends",
+  legend = "bottom",
 }: {
   chart: ChartOptions | null;
   fonts: CardFonts;

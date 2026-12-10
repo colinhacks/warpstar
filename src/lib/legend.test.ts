@@ -27,10 +27,17 @@ describe("legendGrid", () => {
     });
   });
 
-  it("splits five as three over two", () => {
-    const { cells, rows } = legendGrid([100, 100, 100, 100, 100], 350, 20);
+  it("splits five as three over two, the two centered under the three", () => {
+    const { cells, rows, width } = legendGrid([100, 100, 100, 100, 100], 350, 20);
     expect(rows).toBe(2);
-    expect(cells.map((c) => c.row)).toEqual([0, 0, 0, 1, 1]);
+    expect(width).toBe(340);
+    expect(cells).toEqual([
+      { row: 0, x: 0 },
+      { row: 0, x: 120 },
+      { row: 0, x: 240 },
+      { row: 1, x: 60 },
+      { row: 1, x: 180 },
+    ]);
   });
 
   it("takes as many rows as it needs, and one column for an item wider than the room", () => {

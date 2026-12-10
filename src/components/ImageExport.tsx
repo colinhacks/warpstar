@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { ChartOptions } from "../lib/chart";
 import { CARD_FONTS, DEFAULT_IMAGE_SIZE, type ImageSize } from "../lib/export";
-import { ShareCard } from "./ShareCard";
+import { ShareCard, type LegendPlace } from "./ShareCard";
 import { Options } from "./Sidebar";
 import { cx, CrossIcon, DownloadIcon } from "./ui";
 
@@ -14,6 +14,22 @@ const PRESETS = {
 } satisfies Record<string, { label: string; size: ImageSize }>;
 type Preset = keyof typeof PRESETS;
 const KEY = "warpstar:image-size";
+const LEGEND_KEY = "warpstar:image-legend";
+const LEGENDS: Array<[LegendPlace, string]> = [
+  ["bottom", "Below"],
+  ["right", "Beside"],
+  ["ends", "At line ends"],
+];
+
+/** Where the visitor last put the repos' names, kept in the browser; under the chart until then. */
+const savedLegend = (): LegendPlace => {
+  try {
+    const value = localStorage.getItem(LEGEND_KEY);
+    return LEGENDS.find(([place]) => place === value)?.[0] ?? "bottom";
+  } catch {
+    return "bottom";
+  }
+};
 
 const clampSize = ({ width, height }: ImageSize): ImageSize => ({
   width: Math.round(Math.min(MAX.width, Math.max(MIN.width, width))),
@@ -33,9 +49,10 @@ const savedSize = (): ImageSize => {
   return DEFAULT_IMAGE_SIZE;
 };
 
-const saveSize = (size: ImageSize) => {
+const saveChoices = (size: ImageSize, legend: LegendPlace) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(size));
+    localStorage.setItem(LEGEND_KEY, legend);
   } catch {
     // Storage blocked: the size lasts as long as the page.
   }
@@ -56,7 +73,8 @@ interface Drag {
  * The PNG download: the image itself, drawn live as it will be saved, with handles on its right side,
  * its foot and their corner to set its size, the size in pixels to type, and a few common shapes.
  * The image is centered, so a handle moves it by half what it grows, and the size doubles the drag to
- * keep the handle under the pointer. The size is kept for the next download.
+ * keep the handle under the pointer. The repos' names go under the chart, beside it or at the lines'
+ * ends. The size and the names' place are kept for the next download.
  */
 export function ImageExport({
   chart,
@@ -64,12 +82,13 @@ export function ImageExport({
   onClose,
 }: {
   chart: ChartOptions;
-  onDownload: (size: ImageSize) => void;
+  onDownload: (size: ImageSize, legend: LegendPlace) => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(savedSize);
+  const [legend, setLegend] = useState(savedLegend);
   const [area, setArea] = useState<ImageSize>({ width: 0, height: 0 });
   const [drag, setDrag] = useState<Drag | null>(null);
 
@@ -130,8 +149,8 @@ export function ImageExport({
   );
 
   const download = () => {
-    saveSize(size);
-    onDownload(size);
+    saveChoices(size, legend);
+    onDownload(size, legend);
   };
 
   const handle = "absolute z-10 flex touch-none items-center justify-center";
@@ -173,6 +192,7 @@ export function ImageExport({
                   fonts={CARD_FONTS}
                   pxWidth={size.width}
                   pxHeight={size.height}
+                  legend={legend}
                 />
               </div>
               <div
@@ -231,6 +251,7 @@ export function ImageExport({
           options={(Object.keys(PRESETS) as Preset[]).map((key) => [key, PRESETS[key].label])}
           onChange={(key) => setSize(PRESETS[key].size)}
         />
+        <Options label="Repo names" value={legend} options={LEGENDS} onChange={setLegend} />
         <div className="ml-auto flex items-center gap-2 max-sm:w-full">
           <button
             type="button"
