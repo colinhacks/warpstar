@@ -1,9 +1,9 @@
 // The chart's layout: scales, ticks, lines and labels for a given size, worked out without a DOM, so
 // the page (`StarChart`) and the link-preview image (`api/og.ts`) draw the same chart. The functions
 // import this, so its relative imports name their `.js` files (see AGENTS.md).
-import { scaleLinear, scaleLog, scaleUtc } from "d3-scale";
+import { scaleLinear, scaleUtc } from "d3-scale";
 import { DAY_MS, type StarHistory } from "./github.js";
-import { cumulative, logTicks } from "./history.js";
+import { cumulative } from "./history.js";
 import { formatTicks } from "./format.js";
 import { spreadLabels } from "./labels.js";
 
@@ -16,7 +16,6 @@ export interface ChartSeries {
 
 export interface ChartOptions {
   series: ChartSeries[];
-  scale: "linear" | "log";
   align: "date" | "age";
   /** Inclusive x range, in UTC days or days since each first star. */
   domain: [number, number];
@@ -31,9 +30,12 @@ export interface Point {
   y: number;
 }
 
-/** Lettering sizes: the image's, and a phone's a step smaller. */
-export const LARGE = { tick: 15, label: 17, value: 15 };
-export const SMALL = { tick: 13, label: 15, value: 13 };
+/** From a line's last point to its name, past the star that ends the line. */
+const END_NAME_GAP = 14;
+
+/** Lettering sizes in Fredoka: the image's, and a phone's a step smaller. */
+export const LARGE = { tick: 11.5, label: 12.5, value: 12.5 };
+export const SMALL = { tick: 11, label: 12, value: 12 };
 
 /**
  * The page's chart box: below `framedFrom` wide, a phone's, about square so it fills the screen under
@@ -208,7 +210,7 @@ export type PreparedSeries = ReturnType<typeof prepareSeries>[number];
  * and one path per repo.
  */
 export const layoutChart = (
-  { series, scale, align, domain, zoomed }: ChartOptions,
+  { series, align, domain, zoomed }: ChartOptions,
   prepared: PreparedSeries[],
   {
     width,
@@ -246,24 +248,18 @@ export const layoutChart = (
   if (!Number.isFinite(lo)) {
     lo = 0;
   }
-  let yScale;
-  let yTicks: number[];
-  if (scale === "log") {
-    const d = [Math.max(1, lo / 1.2), Math.max(10, hi * 1.15)] as const;
-    yScale = scaleLog().domain(d);
-    yTicks = logTicks(d[0], d[1]);
-  } else {
-    const floor = zoomed ? lo : 0;
-    yScale = scaleLinear()
-      .domain([floor, Math.max(floor + 5, hi)])
-      .nice(5);
-    yTicks = yScale.ticks(5);
-  }
+  const floor = zoomed ? lo : 0;
+  const yScale = scaleLinear()
+    .domain([floor, Math.max(floor + 5, hi)])
+    .nice(5);
+  const yTicks = yScale.ticks(5);
 
   const yTickText = formatTicks(yTicks);
   const margin = {
     top: 16 + headroom,
-    right: endNames ? 22 + Math.max(0, ...series.map((s) => measure(s.label, size.label))) : 14,
+    right: endNames
+      ? END_NAME_GAP + 8 + Math.max(0, ...series.map((s) => measure(s.label, size.label)))
+      : 14,
     bottom: 36,
     left: 16 + Math.max(...yTickText.map((t) => measure(t, size.tick))),
   };
@@ -272,8 +268,7 @@ export const layoutChart = (
 
   const x = scaleLinear().domain([x0, x1]).range([0, innerW]);
   const yRange = yScale.copy().range([innerH, 0]);
-  const yFloor = scale === "log" ? 1 : 0;
-  const yOf = (value: number) => yRange(Math.max(yFloor, value));
+  const yOf = (value: number) => yRange(Math.max(0, value));
 
   const tickCount = Math.max(2, Math.floor(innerW / 110));
   const tickWidth = (label: string) => measure(label, size.tick);
@@ -301,19 +296,23 @@ export const layoutChart = (
           let d = "";
           let lastPx = -Infinity;
           let tip: Point | null = null;
+          // The same points in the plot's coordinates, for what is drawn along the line.
+          const points: Point[] = [];
           for (let i = start; i < end; i++) {
             const p = s.points[i] as Point;
             const px = x(p.x);
             if (px - lastPx < 0.5 && i !== end - 1) {
               continue;
             }
-            d += `${d ? "L" : "M"}${px.toFixed(1)},${yOf(p.y).toFixed(1)}`;
+            const py = yOf(p.y);
+            d += `${d ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`;
+            points.push({ x: px, y: py });
             lastPx = px;
             if (p.x <= x1) {
-              tip = { x: Math.max(0, px), y: yOf(p.y) };
+              tip = { x: Math.max(0, px), y: py };
             }
           }
-          return { id: s.id, color: s.color, label: s.label, d, tip };
+          return { id: s.id, color: s.color, label: s.label, d, points, tip };
         });
 
   // Names spread apart where lines end close together, so none overlaps the next.
@@ -328,7 +327,8 @@ export const layoutChart = (
     id: p.id,
     color: p.color,
     name: p.label,
-    x: p.tip!.x + 8,
+    // Clear of the star that ends the line.
+    x: p.tip!.x + END_NAME_GAP,
     y: nameYs[i] as number,
   }));
 

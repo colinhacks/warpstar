@@ -17,9 +17,18 @@
   font-display: swap;
 }
 
+/* The chart's lettering. */
 @font-face {
-  font-family: "xkcd Script";
-  src: url("/fonts/xkcd-script.woff") format("woff");
+  font-family: "Fredoka";
+  src: url("/fonts/fredoka-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/fredoka-500.woff2") format("woff2");
+  font-weight: 500;
   font-display: swap;
 }
 
@@ -48,15 +57,16 @@
   --ink-4: #c2c2c9;
   --danger: #c8371d;
 
-  /* chart.xkcd's palette, with its yellow deepened to read on white. */
-  --series-1: #dd4528;
-  --series-2: #28a3dd;
-  --series-3: #e0b30b;
-  --series-4: #ed84b5;
-  --series-5: #4ab74e;
-  --series-6: #9179c0;
-  --series-7: #8e6d5a;
-  --series-8: #f19839;
+  /* Led by the logo's pink, then blue and its gold, ordered so neighbours stay apart for color-blind
+     readers (checked with the dataviz skill's validator). */
+  --series-1: #da3380;
+  --series-2: #1e72e4;
+  --series-3: #cf9105;
+  --series-4: #7a40da;
+  --series-5: #169b86;
+  --series-6: #e86518;
+  --series-7: #009ac7;
+  --series-8: #3d9028;
 }
 
 /* index.html sets `data-theme` before the first paint (src/lib/theme.ts). */
@@ -70,10 +80,27 @@
   --ink-3: #75757e;
   --ink-4: #46464d;
   --danger: #f07a5f;
-  --series-1: #f0603f;
-  --series-2: #3fb2ee;
-  --series-3: #eec12a;
-  --series-4: #f293c1;
+  /* The same hues lit up for the dark page. */
+  --series-1: #fa5d9e;
+  --series-2: #509dfc;
+  --series-3: #f7cd3a;
+  --series-4: #a17ff5;
+  --series-5: #3ad2b7;
+  --series-6: #f98942;
+  --series-7: #49c1ea;
+  --series-8: #73d25d;
+}
+
+/* In the night sky the lines take its own colors, in either theme, and so do the repos beside it. */
+[data-sky="night"] {
+  --series-1: #ff6eb4;
+  --series-2: #58ccff;
+  --series-3: #ffd65a;
+  --series-4: #b794ff;
+  --series-5: #49e6c1;
+  --series-6: #ff9652;
+  --series-7: #8de668;
+  --series-8: #ff7575;
 }
 
 @layer base {

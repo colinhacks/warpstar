@@ -1,8 +1,8 @@
 import { DAY_MS, parseRepoInput } from "./github.js";
+import type { Sky } from "./palette.js";
 
 export interface View {
   repos: string[];
-  scale: "linear" | "log";
   /** "age" lines every repo up at its first star. */
   align: "date" | "age";
   /** A dragged zoom, in UTC days (by date) or days since the first star (by age). */
@@ -11,7 +11,16 @@ export interface View {
   legend: "bottom" | "right" | "ends";
   /** The downloaded image's shape, which the page's chart is framed in. The link preview keeps its own. */
   aspect: Aspect;
+  /** Whether each repo's trail sheds stardust, or is a plain line. */
+  stardust: boolean;
+  /** What the lines are drawn on: the page, or a night sky. */
+  sky: Sky;
+  /** Whether each line marks, with a small star, the day it reached each round count. */
+  milestones: boolean;
 }
+
+/** How the chart is drawn, apart from what it shows. */
+export type Look = Pick<View, "stardust" | "sky" | "milestones">;
 
 export const ASPECTS = ["16:9", "1:1", "4:5"] as const;
 export type Aspect = (typeof ASPECTS)[number];
@@ -20,12 +29,22 @@ export const MAX_REPOS = 8;
 
 export const defaultView: View = {
   repos: [],
-  scale: "linear",
   align: "date",
   range: null,
   legend: "bottom",
   aspect: "16:9",
+  stardust: true,
+  sky: "page",
+  milestones: false,
 };
+
+/** How `view` draws the chart. */
+export const lookOf = ({ stardust, sky, milestones }: View): Look => ({
+  stardust,
+  sky,
+  milestones,
+});
+export const defaultLook = lookOf(defaultView);
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
@@ -63,11 +82,13 @@ export const parseView = (search: string): View => {
   const aspect = ASPECTS.find((a) => a === params.get("aspect"));
   return {
     repos,
-    scale: params.get("scale") === "log" ? "log" : "linear",
     align,
     range: parseRange(params.get("range"), align),
     legend: legend === "right" || legend === "ends" ? legend : "bottom",
     aspect: aspect ?? "16:9",
+    stardust: params.get("stardust") !== "off",
+    sky: params.get("sky") === "night" ? "night" : "page",
+    milestones: params.get("milestones") === "on",
   };
 };
 
@@ -77,9 +98,6 @@ export const formatView = (view: View) => {
   if (view.repos.length > 0) {
     // Slashes and commas stay readable; URLSearchParams would escape them.
     parts.push(`repos=${view.repos.map(encodeURIComponent).join(",").replaceAll("%2F", "/")}`);
-  }
-  if (view.scale === "log") {
-    parts.push("scale=log");
   }
   if (view.align === "age") {
     parts.push("align=age");
@@ -93,6 +111,15 @@ export const formatView = (view: View) => {
   }
   if (view.aspect !== "16:9") {
     parts.push(`aspect=${view.aspect}`);
+  }
+  if (!view.stardust) {
+    parts.push("stardust=off");
+  }
+  if (view.sky === "night") {
+    parts.push("sky=night");
+  }
+  if (view.milestones) {
+    parts.push("milestones=on");
   }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };

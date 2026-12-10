@@ -11,7 +11,6 @@ import {
 import {
   Account,
   AddRepo,
-  Footnote,
   Options,
   RepoList,
   Setting,
@@ -28,11 +27,11 @@ import { downloadCsv, downloadImage, fileStem } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain, type ChartOptions } from "./lib/chart";
-import { PALETTES } from "./lib/palette";
-import { getTheme, subscribeTheme } from "./lib/theme";
+import { chartInk, PALETTES, seriesColor as colorIn } from "./lib/palette";
+import { getTheme, setTheme, subscribeTheme } from "./lib/theme";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
-import { ASPECTS, formatView, MAX_REPOS, parseView, type View } from "./lib/view";
-import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
+import { ASPECTS, formatView, MAX_REPOS, parseView, type Look, type View } from "./lib/view";
+import { useRepos, type RepoEntry } from "./state/useRepos";
 
 const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
   { fullName: "facebook/react", stars: null },
@@ -85,14 +84,13 @@ function TopBar({ className }: { className?: string }) {
 }
 
 /**
- * Variadic over the font credit its licence asks for, centered at the foot of the page. `className`
- * spreads them into the page's bottom corners where the window is wide enough.
+ * Variadic's credit, centered at the foot of the page. `className` moves it into the page's bottom
+ * corner where the window is wide enough.
  */
 function Credit({ className }: { className?: string }) {
   return (
     <footer className={cx("flex flex-col items-center gap-1.5 text-center", className)}>
       <VariadicCredit />
-      <Footnote />
     </footer>
   );
 }
@@ -376,15 +374,19 @@ export function App() {
     [ready, view.align, view.range],
   );
 
+  // The chart is drawn in the page's theme, each repo in its slot's color there, or in the night sky's.
+  const palette = PALETTES[theme];
+  const { stardust, sky, milestones } = view;
+  const look: Look = useMemo(() => ({ stardust, sky, milestones }), [stardust, sky, milestones]);
   const series: ChartSeries[] = useMemo(
     () =>
       ready.map((e) => ({
         id: e.key,
         label: e.name,
-        color: seriesColor(e.slot),
+        color: colorIn(palette, sky, e.slot),
         history: e.data.history,
       })),
-    [ready],
+    [ready, palette, sky],
   );
 
   const onZoom = useCallback(
@@ -401,16 +403,14 @@ export function App() {
   const copyLink = () =>
     navigator.clipboard.writeText(window.location.href).then(flashCopied, () => {});
 
-  // The image is drawn in the page's theme, each repo in its slot's color there.
-  const palette = PALETTES[theme];
+  // The image is drawn as the page draws its chart.
   const imageChart: ChartOptions = {
     series: ready.map((e) => ({
       id: e.key,
       label: e.data.meta.fullName,
-      color: palette.series[e.slot % palette.series.length] as string,
+      color: colorIn(palette, sky, e.slot),
       history: e.data.history,
     })),
-    scale: view.scale,
     align: view.align,
     domain,
     zoomed,
@@ -421,20 +421,10 @@ export function App() {
       `${fileStem(data)}.png`,
       IMAGE_SIZES[view.aspect],
       view.legend,
+      look,
       palette,
     ).catch(flashImageFailed);
 
-  const scaleOptions = (
-    <Options
-      label="Scale"
-      value={view.scale}
-      options={[
-        ["linear", "Linear"],
-        ["log", "Log"],
-      ]}
-      onChange={(scale) => setView((v) => ({ ...v, scale }))}
-    />
-  );
   const timelineOptions = (
     <Options
       label="Timeline"
@@ -462,12 +452,61 @@ export function App() {
       onChange={(aspect) => setView((v) => ({ ...v, aspect }))}
     />
   );
+  // On a phone, where no label stands beside them, the choices name what they choose.
+  // A phone switches the theme from its header instead.
+  const themeOptions = (
+    <Options
+      label="Theme"
+      value={theme}
+      options={[
+        ["light", "Light"],
+        ["dark", "Dark"],
+      ]}
+      onChange={setTheme}
+    />
+  );
+  const stardustOptions = (phone: boolean) => (
+    <Options
+      label="Stardust"
+      value={view.stardust ? "on" : "off"}
+      options={[
+        ["off", phone ? "No stardust" : "Off"],
+        ["on", phone ? "Stardust" : "On"],
+      ]}
+      onChange={(value) => setView((v) => ({ ...v, stardust: value === "on" }))}
+    />
+  );
+  const skyOptions = (phone: boolean) => (
+    <Options
+      label="Sky"
+      value={view.sky}
+      options={[
+        ["page", phone ? "No sky" : "Plain"],
+        ["night", phone ? "Night sky" : "Night"],
+      ]}
+      onChange={(sky) => setView((v) => ({ ...v, sky }))}
+    />
+  );
+  const milestoneOptions = (phone: boolean) => (
+    <Options
+      label="Milestones"
+      value={view.milestones ? "on" : "off"}
+      options={[
+        ["off", phone ? "No milestones" : "Off"],
+        ["on", phone ? "Milestones" : "On"],
+      ]}
+      onChange={(value) => setView((v) => ({ ...v, milestones: value === "on" }))}
+    />
+  );
   const settings = charted && (
     <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
-      <Setting label="Scale">{scaleOptions}</Setting>
       <Setting label="Timeline">{timelineOptions}</Setting>
       <Setting label="Names">{legendOptions}</Setting>
       <Setting label="Aspect">{aspectOptions}</Setting>
+      <Setting label="Theme">{themeOptions}</Setting>
+      <Setting label="Stardust">{stardustOptions(false)}</Setting>
+      <Setting label="Sky">{skyOptions(false)}</Setting>
+      <Setting label="Milestones">{milestoneOptions(false)}</Setting>
     </dl>
   );
 
@@ -477,7 +516,8 @@ export function App() {
 
   const legendItems = entries
     .filter((e) => e.status !== "error")
-    .map((e) => ({ key: e.key, name: e.name, color: seriesColor(e.slot) }));
+    .map((e) => ({ key: e.key, name: e.name, color: colorIn(palette, sky, e.slot) }));
+  const skyInk = chartInk(palette, sky);
 
   const actions: ChartAction[] = [
     {
@@ -505,7 +545,11 @@ export function App() {
   // Three columns, the sidebar and a third as wide, so the chart sits in the page's middle. The whole
   // block sits in the middle of the window too. A phone stacks them.
   return (
-    <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
+    // The repos' colors in the sidebar follow the chart's into the night sky (`data-sky` in index.css).
+    <div
+      data-sky={view.sky}
+      className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14"
+    >
       {/* A phone has its own sign-in in the sidebar's header. */}
       <TopBar className="max-lg:hidden" />
       <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)_248px] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
@@ -563,12 +607,13 @@ export function App() {
               {charted ? (
                 <StarChart
                   series={series}
-                  scale={view.scale}
                   align={view.align}
                   domain={domain}
                   zoomed={zoomed}
                   legend={view.legend}
                   aspect={view.aspect}
+                  look={look}
+                  palette={palette}
                   onZoom={onZoom}
                   onReset={onReset}
                 />
@@ -583,17 +628,24 @@ export function App() {
           </div>
           <div className={cx(!charted && "invisible")} inert={!charted}>
             {view.legend !== "ends" && (
-              <ChartLegend items={legendItems} className="chart-phone-only mt-2" />
+              <ChartLegend
+                items={legendItems}
+                ground={skyInk.ground}
+                night={skyInk.night?.mid ?? null}
+                className="chart-phone-only mt-2"
+              />
             )}
             <ZoomHint
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
               onReset={onReset}
             />
             <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
-              {scaleOptions}
-              {timelineOptions}
+              <div className="col-span-2 grid">{timelineOptions}</div>
               <div className="col-span-2 grid">{legendOptions}</div>
               <div className="col-span-2 grid">{aspectOptions}</div>
+              {stardustOptions(true)}
+              {skyOptions(true)}
+              <div className="col-span-2 grid">{milestoneOptions(true)}</div>
             </div>
             <PhoneExports actions={actions} className="mt-4 lg:hidden" />
           </div>

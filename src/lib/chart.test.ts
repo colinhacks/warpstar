@@ -77,7 +77,6 @@ describe("layoutChart's date axis", () => {
         history: { start: from, daily: Array.from({ length: to - from + 1 }, () => 1) },
       },
     ],
-    scale: "linear",
     align: "date",
     domain: [from, to],
     zoomed: true,

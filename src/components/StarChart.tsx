@@ -16,19 +16,20 @@ import {
   prepareSeries,
   type ChartSeries,
 } from "../lib/chart";
+import { chartDecor, milestoneBy, milestoneNote, type Milestone } from "../lib/decor";
 import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
-import { FIGURES_DY, XKCD_FONT } from "../lib/lettering";
-import type { Aspect } from "../lib/view";
-import { ChartDrawing, halo, sketchId } from "./ChartDrawing";
+import { CHART_FONT, FIGURES_DY } from "../lib/lettering";
+import { chartInk, type Palette } from "../lib/palette";
+import type { Aspect, Look } from "../lib/view";
+import { ChartDrawing, halo, letteringInk, MILESTONE_R, star, xLabelY } from "./ChartDrawing";
 import { CardDrawing, cardLayout, IMAGE_SIZES, type LegendPlace } from "./ShareCard";
 
 export type { ChartSeries };
 
 interface StarChartProps {
   series: ChartSeries[];
-  scale: "linear" | "log";
   align: "date" | "age";
   /** Inclusive x range, in UTC days or days since each first star. */
   domain: [number, number];
@@ -37,6 +38,10 @@ interface StarChartProps {
   legend: LegendPlace;
   /** The downloaded image's shape, which a wide enough page frames the chart in. */
   aspect: Aspect;
+  /** How the chart is drawn: its trails, its sky and its milestones. */
+  look: Look;
+  /** The page's theme's colors, which the chart is drawn in. */
+  palette: Palette;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 }
@@ -47,11 +52,16 @@ const textWidth = (text: string, size: number) => {
   if (!canvas) {
     return text.length * size * 0.5;
   }
-  canvas.font = `${size}px ${XKCD_FONT}`;
+  canvas.font = `${size}px ${CHART_FONT}`;
   return canvas.measureText(text).width;
 };
 
-const COLORS = { ink: "var(--ink)", page: "var(--page)", ink3: "var(--ink-3)" };
+/** The milestone note's box: on the page, in the dark theme, and in the night sky. */
+const NOTE = {
+  light: { fill: "#f4f4f6", stroke: "#e2e2e7" },
+  dark: { fill: "#1e1e22", stroke: "#323238" },
+  night: { fill: "#16224a", stroke: "#2b3c6e" },
+};
 
 /**
  * The chart's box and whether it is the downloaded image's frame, which `.chart-frame` in index.css
@@ -68,12 +78,13 @@ const measureBox = (node: HTMLElement): Box => ({
 
 function StarChartImpl({
   series,
-  scale,
   align,
   domain,
   zoomed,
   legend,
   aspect,
+  look,
+  palette,
   onZoom,
   onReset,
 }: StarChartProps) {
@@ -99,8 +110,8 @@ function StarChartImpl({
       }),
     );
     observer.observe(node);
-    // Labels are measured to fit them, so measure again once the handwriting font has loaded.
-    void document.fonts.load(`15px ${XKCD_FONT}`).then(() => setFontsReady(true));
+    // Labels are measured to fit them, so measure again once the chart's font has loaded.
+    void document.fonts.load(`12px ${CHART_FONT}`).then(() => setFontsReady(true));
     return () => observer.disconnect();
   }, []);
 
@@ -116,22 +127,28 @@ function StarChartImpl({
       return null;
     }
     const { width, height } = IMAGE_SIZES[aspect];
-    return cardLayout({ series, scale, align, domain, zoomed }, textWidth, width, height, legend);
-  }, [box.framed, aspect, series, scale, align, domain, zoomed, legend, fontsReady]);
+    return cardLayout({ series, align, domain, zoomed }, textWidth, width, height, legend, look);
+  }, [box.framed, aspect, series, align, domain, zoomed, legend, look, fontsReady]);
   const layout = useMemo(() => {
     if (card) {
       return card.layout;
     }
     const { size, height } = chartSize(box.width);
     void fontsReady;
-    return layoutChart({ series, scale, align, domain, zoomed }, prepared, {
+    return layoutChart({ series, align, domain, zoomed }, prepared, {
       width: box.width,
       height,
       size,
       measure: textWidth,
       endNames,
     });
-  }, [card, series, scale, align, domain, zoomed, endNames, prepared, box.width, fontsReady]);
+  }, [card, series, align, domain, zoomed, endNames, prepared, box.width, fontsReady]);
+  const decor = useMemo(
+    () => card?.decor ?? chartDecor(layout, prepared, look, { measure: textWidth }),
+    [card, layout, prepared, look],
+  );
+  const colors = useMemo(() => chartInk(palette, look.sky), [palette, look.sky]);
+  const lettering = letteringInk(colors, decor.panel);
   const { size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
   // The drawing's units per page pixel, and where its plot starts in them.
   const unit = card ? card.width / box.width : 1;
@@ -208,8 +225,13 @@ function StarChartImpl({
           ? "Day of the first star"
           : `Day ${formatFull(hoverX)}`
         : formatDay(hoverX);
-    return { rows, px: x(hoverX), title };
-  }, [hoverX, prepared, x, align, innerW]);
+    return {
+      rows,
+      px: x(hoverX),
+      title,
+      milestone: align === "date" ? milestoneBy(decor.milestones, hoverX) : null,
+    };
+  }, [hoverX, prepared, x, align, innerW, decor.milestones]);
 
   // Each value is written beside its dot, on the side of the line with room for it.
   const readout = useMemo(() => {
@@ -217,11 +239,12 @@ function StarChartImpl({
       return null;
     }
     // With more than one repo, and no names at the lines' ends, each value says whose it is.
-    const texts = hover.rows.map(({ s, value }) =>
-      series.length > 1 && !endNames
-        ? `${names.get(s.id)} ${formatFull(value)}`
-        : formatFull(value),
-    );
+    const named = series.length > 1 && !endNames;
+    const parts = hover.rows.map(({ s, value }) => ({
+      name: named ? `${names.get(s.id)} ` : "",
+      value: formatFull(value),
+    }));
+    const texts = parts.map((p) => p.name + p.value);
     const widest = Math.max(...texts.map((t) => textWidth(t, size.value)));
     const left = hover.px + 12 + widest > innerW;
     const ys = spreadLabels(
@@ -232,11 +255,12 @@ function StarChartImpl({
     );
     const date = textWidth(hover.title, size.tick) + 16;
     return {
-      values: hover.rows.map(({ s }, i) => ({
+      values: hover.rows.map(({ s, value }, i) => ({
         id: s.id,
         color: s.color,
-        text: texts[i],
-        y: ys[i],
+        ...parts[i]!,
+        dot: yOf(value),
+        y: ys[i]!,
       })),
       x: left ? hover.px - 12 : hover.px + 12,
       anchor: left ? ("end" as const) : ("start" as const),
@@ -261,6 +285,7 @@ function StarChartImpl({
     .map((s) => `${s.label}: ${formatFull(cumulative(s.history.daily).at(-1) ?? 0)} stars`)
     .join(", ");
 
+  const guide = colors.night && decor.panel ? colors.night.ink : colors.ink;
   const overlays = (
     <>
       {brush && (
@@ -268,30 +293,48 @@ function StarChartImpl({
           x={Math.min(brush.from, brush.to)}
           width={Math.abs(brush.to - brush.from)}
           height={innerH}
-          style={{ fill: "var(--ink)" }}
-          opacity={0.07}
+          fill={guide}
+          opacity={0.08}
         />
       )}
       {hover && (
         <g pointerEvents="none">
-          <line
-            x1={hover.px}
-            x2={hover.px}
-            y1={0}
-            y2={innerH}
-            strokeWidth={2}
-            strokeDasharray="6 6"
-            filter={`url(#${sketchId(drawingId)})`}
-            style={{ stroke: "var(--ink-3)" }}
+          <path
+            d={`M${hover.px},0V${innerH}`}
+            stroke={guide}
+            strokeOpacity={colors.glow ? 0.28 : 0.22}
+            strokeWidth={0.8}
           />
+          {hover.milestone && (
+            <MilestoneNote
+              milestone={hover.milestone}
+              name={series.length > 1 ? (names.get(hover.milestone.id) ?? null) : null}
+              box={colors.night && decor.panel ? NOTE.night : colors.glow ? NOTE.dark : NOTE.light}
+              ink={colors.groundInk2}
+            />
+          )}
+          {readout &&
+            readout.values.map((v) =>
+              Math.abs(v.y - v.dot) < 6 ? null : (
+                <path
+                  key={`${v.id}-leader`}
+                  d={`M${hover.px + (readout.anchor === "start" ? 5 : -5)},${v.dot}L${readout.x + (readout.anchor === "start" ? -3 : 3)},${v.y}`}
+                  stroke={v.color}
+                  strokeWidth={1}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              ),
+            )}
           {hover.rows.map(({ s, value }) => (
             <circle
               key={s.id}
               cx={hover.px}
               cy={yOf(value)}
-              r={5}
-              strokeWidth={2.5}
-              style={{ fill: s.color, stroke: "var(--page)" }}
+              r={3.4}
+              strokeWidth={1.6}
+              fill={colors.ground}
+              stroke={s.color}
             />
           ))}
           {readout && (
@@ -304,20 +347,30 @@ function StarChartImpl({
                   dy={FIGURES_DY}
                   textAnchor={readout.anchor}
                   fontSize={size.value}
-                  style={{ ...halo(COLORS.page), fill: v.color }}
+                  {...halo(colors.ground)}
                 >
-                  {v.text}
+                  {v.name && <tspan fill={colors.groundInk2}>{v.name}</tspan>}
+                  <tspan fill={colors.groundInk} fontWeight={500}>
+                    {v.value}
+                  </tspan>
                 </text>
               ))}
-              <g transform={`translate(${readout.date.x},${innerH + 24})`}>
+              <g transform={`translate(${readout.date.x},${xLabelY(layout, decor)})`}>
                 <rect
                   x={-readout.date.w / 2}
-                  y={-size.tick}
+                  y={-(size.tick + 8) / 2}
                   width={readout.date.w}
                   height={size.tick + 8}
-                  style={{ fill: "var(--page)" }}
+                  rx={(size.tick + 8) / 2}
+                  fill={lettering.ink}
                 />
-                <text textAnchor="middle" fontSize={size.tick} style={{ fill: COLORS.ink }}>
+                <text
+                  textAnchor="middle"
+                  dy={FIGURES_DY}
+                  fontSize={size.tick}
+                  fontWeight={500}
+                  fill={lettering.ground}
+                >
                   {hover.title}
                 </text>
               </g>
@@ -340,7 +393,7 @@ function StarChartImpl({
           aria-label={`Star history chart. ${summary}. Use the arrow keys to read values.`}
           tabIndex={0}
           className="block cursor-crosshair touch-pan-y outline-none"
-          style={{ fontFamily: XKCD_FONT }}
+          style={{ fontFamily: CHART_FONT }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -350,17 +403,65 @@ function StarChartImpl({
           onBlur={() => setHoverX(null)}
         >
           {card ? (
-            <CardDrawing id={drawingId} card={card} colors={COLORS} xTicks={visibleTicks}>
+            <CardDrawing id={drawingId} card={card} colors={colors} xTicks={visibleTicks}>
               {overlays}
             </CardDrawing>
           ) : (
-            <ChartDrawing id={drawingId} layout={layout} colors={COLORS} xTicks={visibleTicks}>
+            <ChartDrawing
+              id={drawingId}
+              layout={layout}
+              decor={decor}
+              colors={colors}
+              xTicks={visibleTicks}
+            >
               {overlays}
             </ChartDrawing>
           )}
         </svg>
       )}
     </div>
+  );
+}
+
+/**
+ * The latest round count a repo had reached by the hovered day: its star ringed, and a note saying
+ * whose and when, in the plot's open top left corner.
+ */
+function MilestoneNote({
+  milestone: m,
+  name,
+  box,
+  ink,
+}: {
+  milestone: Milestone;
+  name: string | null;
+  box: { fill: string; stroke: string };
+  ink: string;
+}) {
+  const text = milestoneNote(m, name);
+  const size = 11;
+  const w = textWidth(text, size) + 26;
+  const hgt = size + 11;
+  return (
+    <>
+      <circle
+        cx={m.x}
+        cy={m.y}
+        r={MILESTONE_R + 4}
+        fill="none"
+        stroke={m.color}
+        strokeWidth={1.2}
+        strokeOpacity={0.7}
+      />
+      {star("ring", m.x, m.y, MILESTONE_R + 1, { fill: m.color })}
+      <g transform="translate(6,4)">
+        <rect width={w} height={hgt} rx={6} fill={box.fill} stroke={box.stroke} strokeWidth={0.8} />
+        {star("note", 11, hgt / 2, 4.2, { fill: m.color })}
+        <text x={20} y={hgt / 2} dy={FIGURES_DY} fontSize={size} fill={ink}>
+          {text}
+        </text>
+      </g>
+    </>
   );
 }
 

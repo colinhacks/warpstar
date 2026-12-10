@@ -1,8 +1,8 @@
 import type { ChartOptions } from "../src/lib/chart.js";
 import { viewDomain } from "../src/lib/chart.js";
 import type { RepoData } from "../src/lib/github.js";
-import { LIGHT } from "../src/lib/palette.js";
-import { parseView, type View } from "../src/lib/view.js";
+import { LIGHT, seriesColor } from "../src/lib/palette.js";
+import { lookOf, parseView, type View } from "../src/lib/view.js";
 import { renderCard } from "./_card.js";
 import { loadRepo } from "./_load.js";
 
@@ -41,7 +41,7 @@ export const viewChart = (view: View, repos: Array<RepoData | null>): ChartOptio
       return [];
     }
     seen.add(id);
-    const color = LIGHT.series[slot % LIGHT.series.length] as string;
+    const color = seriesColor(LIGHT, view.sky, slot);
     return [{ id, label: data.meta.fullName, color, history: data.history }];
   });
   if (series.length === 0) {
@@ -49,7 +49,6 @@ export const viewChart = (view: View, repos: Array<RepoData | null>): ChartOptio
   }
   return {
     series,
-    scale: view.scale,
     align: view.align,
     domain: viewDomain(
       series.map((s) => s.history),
@@ -81,6 +80,7 @@ export async function GET(request: Request) {
           loaded.map((l) => l?.data ?? null),
         ),
         view.legend,
+        lookOf(view),
       ),
       complete ? LONG : SHORT,
     );

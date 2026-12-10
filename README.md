@@ -4,9 +4,10 @@ Daily star history for any GitHub repo: [warpstar.dev](https://warpstar.dev)
 
 ```
 /?repos=colinhacks/zod,vercel/next.js   # up to eight
-&scale=log                              # linear | log
 &align=age                              # line every repo up at its first star
 &range=2025-01-01..2025-06-30           # a zoom; with align=age, days since the first star
+&sky=night                              # page | night
+&stardust=off                           # on | off
 ```
 
 Counts come from GitHub's [star history API](https://docs.github.com/rest/activity/starring#get-repository-star-history), which leaves out removed stars.
@@ -32,4 +33,4 @@ GITHUB_CLIENT_SECRET=
 
 Each origin that offers sign-in needs `<origin>/api/auth/callback` in the app's callback URLs.
 
-The chart font is [xkcd Script](https://github.com/ipython/xkcd-font), under CC BY-NC 3.0. The page font is [Instrument Sans](https://github.com/Instrument/instrument-sans), and the name's is [Geist](https://github.com/vercel/geist-font), both under the SIL OFL 1.1. Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.
+The page font is [Instrument Sans](https://github.com/Instrument/instrument-sans), the name's is [Geist](https://github.com/vercel/geist-font), and the chart's is [Fredoka](https://github.com/hafontia/Fredoka-font), all under the SIL OFL 1.1. Forked from [StarTrack-js](https://github.com/seladb/StarTrack-js) by seladb.

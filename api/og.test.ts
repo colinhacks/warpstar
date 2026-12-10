@@ -51,7 +51,7 @@ const og = async (query: string) => {
 describe("GET /api/og", () => {
   it("draws a view's chart as a 1200 by 630 PNG, cached for a day", async () => {
     serve();
-    const { response, bytes } = await og("?repos=colinhacks/zod,vercel/swr&scale=log");
+    const { response, bytes } = await og("?repos=colinhacks/zod,vercel/swr&sky=night");
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
     expect(pngSize(bytes)).toEqual({ width: 1200, height: 630 });

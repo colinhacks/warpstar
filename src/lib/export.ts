@@ -6,7 +6,8 @@ import type { Palette } from "./palette";
 import type { ChartOptions } from "./chart";
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
-import { XKCD_FONT } from "./lettering";
+import { CHART_FONT } from "./lettering";
+import type { Look } from "./view";
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
@@ -37,7 +38,7 @@ export const downloadCsv = (repos: RepoData[]) => {
 
 let fontData: Promise<string> | null = null;
 const embeddedFont = () =>
-  (fontData ??= fetch("/fonts/xkcd-script.woff")
+  (fontData ??= fetch("/fonts/fredoka-400.woff2")
     .then((response) => {
       if (!response.ok) {
         throw new Error(`The chart font answered ${response.status}.`);
@@ -73,7 +74,7 @@ const measureIn =
 
 /** The share image's lettering, measured on a canvas in the page's own fonts. */
 export const CARD_FONTS: CardFonts = {
-  script: measureIn((size) => `${size}px ${XKCD_FONT}`),
+  chart: measureIn((size) => `${size}px ${CHART_FONT}`),
   wordmark: measureIn((size) => `600 ${size}px Geist`),
 };
 
@@ -83,14 +84,15 @@ export interface ImageSize {
 }
 
 /**
- * Downloads the shared image of `chart` at `size`. An SVG drawn as an image can't reach the page's
- * fonts, so the handwriting travels inside it.
+ * Downloads the shared image of `chart` at `size`, drawn as `look` says. An SVG drawn as an image
+ * can't reach the page's fonts, so the chart's lettering travels inside it.
  */
 export const downloadImage = async (
   chart: ChartOptions,
   filename: string,
   { width, height }: ImageSize,
   legend: LegendPlace,
+  look: Look,
   palette: Palette,
 ) => {
   const host = document.createElement("div");
@@ -103,6 +105,7 @@ export const downloadImage = async (
         pxWidth: width,
         pxHeight: height,
         legend,
+        look,
         palette,
       }),
     ),
@@ -110,7 +113,7 @@ export const downloadImage = async (
   const svg = host.firstElementChild as SVGSVGElement;
   root.unmount();
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.textContent = `@font-face { font-family: "xkcd Script"; src: url(${await embeddedFont()}) format("woff"); }`;
+  style.textContent = `@font-face { font-family: "Fredoka"; src: url(${await embeddedFont()}) format("woff2"); }`;
   svg.prepend(style);
 
   const url = URL.createObjectURL(

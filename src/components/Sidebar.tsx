@@ -605,21 +605,6 @@ function AccountMenu({
   );
 }
 
-export function Footnote({ className }: { className?: string }) {
-  return (
-    <p className={cx("text-xs leading-[17px] text-ink-3", className)}>
-      Chart lettering in{" "}
-      <a
-        href="https://github.com/ipython/xkcd-font"
-        className="underline decoration-ink-4 underline-offset-2 hover:text-ink"
-      >
-        xkcd Script
-      </a>{" "}
-      (CC BY-NC 3.0).
-    </p>
-  );
-}
-
 /** Variadic's mark as [column, row, fill] cells of a 7x7 grid, as variadic.sh and Pullfrog draw it. */
 const VARIADIC_MARK: Array<[number, number, string]> = [
   [0, 0, "#65adff"],

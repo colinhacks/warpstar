@@ -1,5 +1,5 @@
 // The shared image: a view's chart, drawn by the page's own `ChartDrawing`, with
-// Warpstar's address in its top left corner and each repo's name in a legend or where its line ends,
+// Warpstar's address in its top right corner and each repo's name in a legend or where its line ends,
 // for the link preview (`api/og.ts`, always light) and the page's PNG download (in the page's theme),
 // in the shape the page's Aspect setting picks (and the page frames its chart in the same layout); or,
 // for a link with no repos, the landing page's title.
@@ -14,11 +14,12 @@ import {
   type ChartOptions,
   type Measure,
 } from "../lib/chart.js";
+import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
-import { NAME_DY, XKCD_FONT } from "../lib/lettering.js";
-import { LIGHT, type Palette } from "../lib/palette.js";
-import type { Aspect, View } from "../lib/view.js";
-import { ChartDrawing, halo, type ChartInk } from "./ChartDrawing.js";
+import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
+import { chartInk, LIGHT, type ChartInk, type Palette } from "../lib/palette.js";
+import { defaultLook, type Aspect, type Look, type View } from "../lib/view.js";
+import { ChartDrawing, letteringInk, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
 /** The link preview's size in pixels: X's and Open Graph's large card. */
@@ -37,8 +38,8 @@ const WORDMARK = "Geist, sans-serif";
 const WORDMARK_WEIGHT = 600;
 
 export interface CardFonts {
-  /** Widths in the chart's handwriting, as the page measures them on a canvas. */
-  script: Measure;
+  /** Widths in the chart's lettering, as the page measures them on a canvas. */
+  chart: Measure;
   /** Widths in the name's Geist at weight 600. */
   wordmark: Measure;
 }
@@ -51,7 +52,7 @@ const frame = (...children: ReactNode[]) =>
       width: CARD_WIDTH,
       height: CARD_HEIGHT,
       viewBox: `0 0 ${W} ${H}`,
-      style: { fontFamily: XKCD_FONT },
+      style: { fontFamily: CHART_FONT },
     },
     h("rect", { width: W, height: H, style: { fill: LIGHT.page } }),
     ...children,
@@ -121,12 +122,28 @@ export const IMAGE_SIZES: Record<Aspect, { width: number; height: number }> = {
  */
 const chartScale = (pxWidth: number, pxHeight: number) =>
   2 * Math.max(1, Math.min(pxWidth / CARD_WIDTH, pxHeight / DOWNLOAD_HEIGHT));
-const CHART_PAD = { top: 14, right: 24, bottom: 18, left: 24 };
+const CHART_PAD = { right: 24, bottom: 18, left: 24 };
 const LEGEND_LINE = 26;
 const SWATCH = 26;
 const ITEM_GAP = 22;
-/** Room over the chart's highest value for Warpstar's address, in the plot's top left corner. */
-const HEADROOM = 26;
+
+/**
+ * Warpstar's logo + URL in its own top-right header row above the plot: compact and quiet, inset
+ * 24u from the image's top edge (matching `CHART_PAD`) and 16u above the top gridline so it reads
+ * grounded to the chart rather than pinned to the ceiling.
+ */
+const WATERMARK = {
+  top: 24,
+  logo: 11.5,
+  fontSize: 10,
+  gap: 4,
+  below: 16,
+};
+
+const WATERMARK_URL = "warpstar.dev";
+/** `LogoMark`'s pink tile runs from 3 to 61 in its 64-unit viewBox. */
+const LOGO_INSET = 3 / 64;
+const LOGO_TILE = 58 / 64;
 
 /** Where the image names each repo: a legend under the chart or beside it, or at the lines' ends. */
 export type LegendPlace = View["legend"];
@@ -135,9 +152,10 @@ const SIDE_GAP = 20;
 
 /**
  * Where everything in the image goes, in its own units (`width` by `height`, drawn at `pxWidth /
- * width`): the chart, placed at `origin`, and each repo's key with its full name, in a legend under it
- * (centered, in even rows when one won't hold it) or beside it. With the names at the lines' ends
- * there are no keys. The page frames its chart in this same layout, so it shows what downloads.
+ * width`): the watermark row at the top, the chart placed at `origin` with what `look` adds to it,
+ * and each repo's key with its full name, in a legend under it (centered, in even rows when one
+ * won't hold it) or beside it. With the names at the lines' ends there are no keys. The page frames
+ * its chart in this same layout, so it shows what downloads.
  */
 export const cardLayout = (
   chart: ChartOptions,
@@ -145,11 +163,15 @@ export const cardLayout = (
   pxWidth: number,
   pxHeight: number,
   place: LegendPlace,
+  look: Look = defaultLook,
 ) => {
   const scale = chartScale(pxWidth, pxHeight);
   const w = pxWidth / scale;
   const height = pxHeight / scale;
   const room = w - CHART_PAD.left - CHART_PAD.right;
+  const tile = WATERMARK.logo * LOGO_TILE;
+  // The plot's top gridline (`y = 0`) sits `originY + layout.margin.top` (`originY + 16`) down.
+  const originY = WATERMARK.top + tile + WATERMARK.below - 16;
   const items = chart.series.map((s) => ({
     ...s,
     w: SWATCH + measure(s.label, LARGE.label),
@@ -164,16 +186,18 @@ export const cardLayout = (
       : null;
   const legend = grid ? grid.rows * LEGEND_LINE + 8 : 0;
   const column = place === "right" ? Math.max(...items.map((item) => item.w)) + SIDE_GAP : 0;
-  const layout = layoutChart(chart, prepareSeries(chart.series, chart.align), {
+  const prepared = prepareSeries(chart.series, chart.align);
+  const layout = layoutChart(chart, prepared, {
     width: room - column,
-    height: height - CHART_PAD.top - CHART_PAD.bottom - legend,
+    height: height - originY - CHART_PAD.bottom - legend,
     size: LARGE,
     measure,
-    headroom: HEADROOM,
     endNames: place === "ends",
   });
   const top = height - CHART_PAD.bottom - legend + 8;
-  const plotMiddle = CHART_PAD.top + layout.margin.top + layout.innerH / 2;
+  const plotLeft = CHART_PAD.left + layout.margin.left;
+  const plotRight = plotLeft + layout.innerW;
+  const plotMiddle = originY + layout.margin.top + layout.innerH / 2;
   // Each key's left edge and middle: in the grid under the chart, centered, or one per row beside it.
   const keyAt = (i: number) => {
     if (grid) {
@@ -197,15 +221,55 @@ export const cardLayout = (
           color: item.color,
           ...keyAt(i),
         }));
-  return { width: w, height, origin: { x: CHART_PAD.left, y: CHART_PAD.top }, layout, keys };
+  const wmY = WATERMARK.top + tile / 2;
+  const urlWidth = measure(WATERMARK_URL, WATERMARK.fontSize);
+  const rightEdge =
+    place === "bottom"
+      ? plotRight
+      : place === "ends"
+        ? w - CHART_PAD.right - 8
+        : w - CHART_PAD.right;
+  const tileLeft = rightEdge - urlWidth - WATERMARK.gap - tile;
+  const watermark = {
+    logoX: tileLeft - WATERMARK.logo * LOGO_INSET,
+    logoY: wmY - WATERMARK.logo / 2,
+    logo: WATERMARK.logo,
+    // Anchor from the logo so the logo-to-URL gap stays locked even when a renderer's kerning differs.
+    textX: tileLeft + tile + WATERMARK.gap,
+    y: wmY,
+    fontSize: WATERMARK.fontSize,
+  };
+  const decor = chartDecor(layout, prepared, look, {
+    measure,
+    // The night sky is the image's whole background.
+    backdrop: {
+      x: plotLeft,
+      y: originY + layout.margin.top,
+      width: w,
+      height,
+    },
+  });
+  return {
+    width: w,
+    height,
+    origin: { x: CHART_PAD.left, y: originY },
+    layout,
+    decor,
+    keys,
+    watermark,
+  };
 };
 
 export type CardLayout = ReturnType<typeof cardLayout>;
 
+/** A key's trail, from its left edge to the star that ends it, and where its name starts. */
+const KEY_TRAIL = { from: 1, to: 15, name: SWATCH };
+const KEY_STAR_R = 4.6;
+
 /**
  * The image's drawing, for an `<svg>` whose viewBox is the card's `width` by `height`: its background,
  * Warpstar's address, the chart and the keys. `children` draw over the chart in the plot's
- * coordinates. `ink3` is the address's quieter ink.
+ * coordinates.
  */
 export function CardDrawing({
   id,
@@ -216,30 +280,38 @@ export function CardDrawing({
 }: {
   id: string;
   card: CardLayout;
-  colors: ChartInk & { ink3: string };
+  colors: ChartInk;
   xTicks?: ChartLayout["xTicks"];
   children?: ReactNode;
 }) {
-  const legendSketch = `${id}-legend-sketch`;
-  const { width: w, height } = card;
+  const { width: w, height, decor, watermark } = card;
+  const lettering = letteringInk(colors, decor.panel);
+  const ground = decor.panel ? colors.ground : colors.page;
+  // Each key is a short trail ending in its star, as the lines end.
   const keys = card.keys.flatMap(({ id: key, label, color, x, y }) => [
     h("path", {
-      key: `${key}-swatch`,
-      d: `M${x + 2},${y}H${x + 18}`,
-      filter: `url(#${legendSketch})`,
-      strokeWidth: 4,
+      key: `${key}-trail`,
+      d: `M${x + KEY_TRAIL.from},${y}H${x + KEY_TRAIL.to}`,
+      stroke: `url(#${id}-key-${key})`,
+      strokeWidth: 1.6,
       strokeLinecap: "round",
-      style: { stroke: color, fill: "none" },
+      fill: "none",
+    }),
+    star(`${key}-star`, x + KEY_TRAIL.to + 1, y, KEY_STAR_R, {
+      fill: color,
+      stroke: ground,
+      strokeWidth: 1.5,
+      paintOrder: "stroke",
     }),
     h(
       "text",
       {
         key,
-        x: x + SWATCH,
+        x: x + KEY_TRAIL.name,
         y,
         dy: NAME_DY,
         fontSize: LARGE.label,
-        style: { fill: colors.ink },
+        fill: lettering.ink,
       },
       label,
     ),
@@ -247,43 +319,35 @@ export function CardDrawing({
   return h(
     Fragment,
     null,
-    h("rect", { width: w, height, style: { fill: colors.page } }),
+    h("rect", { width: w, height, fill: colors.page }),
     h(
       "defs",
       null,
-      h(
-        "filter",
-        { id: legendSketch, filterUnits: "userSpaceOnUse", x: 0, y: 0, width: w, height },
-        h("feTurbulence", { type: "fractalNoise", baseFrequency: "0.05", result: "noise" }),
-        h("feDisplacementMap", {
-          in: "SourceGraphic",
-          in2: "noise",
-          scale: "5",
-          xChannelSelector: "R",
-          yChannelSelector: "G",
-        }),
+      card.keys.map(({ id: key, color, x }) =>
+        trailGradient(`${id}-key-${key}`, x + KEY_TRAIL.from, x + KEY_TRAIL.to, color, ground, 0.3),
       ),
     ),
     h(
       "g",
       { transform: `translate(${card.origin.x},${card.origin.y})` },
-      h(
-        ChartDrawing,
-        { id, layout: card.layout, colors, xTicks },
-        // In the headroom, which no line reaches, ringed in the page's colour in case a rule runs under it.
-        h(
-          "text",
-          {
-            x: 12,
-            y: -HEADROOM / 2 - 3,
-            dy: NAME_DY,
-            fontSize: LARGE.value,
-            style: { ...halo(colors.page), fill: colors.ink3 },
-          },
-          "warpstar.dev",
-        ),
-        children,
-      ),
+      h(ChartDrawing, { id, layout: card.layout, decor, colors, xTicks }, children),
+    ),
+    h(LogoMark, {
+      x: watermark.logoX,
+      y: watermark.logoY,
+      width: watermark.logo,
+      height: watermark.logo,
+    }),
+    h(
+      "text",
+      {
+        x: watermark.textX,
+        y: watermark.y,
+        dy: NAME_DY,
+        fontSize: watermark.fontSize,
+        fill: lettering.quiet,
+      },
+      WATERMARK_URL,
     ),
     ...keys,
   );
@@ -296,10 +360,15 @@ const chartCard = (
   pxWidth: number,
   pxHeight: number,
   place: LegendPlace,
+  look: Look,
   palette: Palette,
   id: string,
 ) => {
-  const card = cardLayout(chart, fonts.script, pxWidth, pxHeight, place);
+  // A milestone says something only under the page's hover, so the image leaves them out.
+  const card = cardLayout(chart, fonts.chart, pxWidth, pxHeight, place, {
+    ...look,
+    milestones: false,
+  });
   return h(
     "svg",
     {
@@ -307,19 +376,15 @@ const chartCard = (
       width: pxWidth,
       height: pxHeight,
       viewBox: `0 0 ${card.width} ${card.height}`,
-      style: { fontFamily: XKCD_FONT },
+      style: { fontFamily: CHART_FONT },
     },
-    h(CardDrawing, {
-      id,
-      card,
-      colors: { ink: palette.ink, page: palette.page, ink3: palette.ink3 },
-    }),
+    h(CardDrawing, { id, card, colors: chartInk(palette, look.sky) }),
   );
 };
 
 /**
  * The image for a view's chart, `pxWidth` by `pxHeight` (the link preview's 1200 by 630, or the
- * download's size), or the landing title without one. Always in the light theme.
+ * download's size), drawn as `look` says in `palette`'s theme, or the landing title without one.
  */
 export function ShareCard({
   chart,
@@ -327,6 +392,7 @@ export function ShareCard({
   pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
   legend = "bottom",
+  look = defaultLook,
   palette = LIGHT,
 }: {
   chart: ChartOptions | null;
@@ -334,11 +400,12 @@ export function ShareCard({
   pxWidth?: number;
   pxHeight?: number;
   legend?: LegendPlace;
+  look?: Look;
   /** The chart's colors: light for the link preview, the page's theme for the download. */
   palette?: Palette;
 }) {
   const id = useId();
   return chart && chart.series.length > 0
-    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, palette, id)
+    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, look, palette, id)
     : genericCard(fonts);
 }
