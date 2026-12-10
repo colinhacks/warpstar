@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ShareCard, type CardFonts, type LegendPlace } from "../components/ShareCard";
+import type { Palette } from "./palette";
 import type { ChartOptions } from "./chart";
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
@@ -90,6 +91,7 @@ export const downloadImage = async (
   filename: string,
   { width, height }: ImageSize,
   legend: LegendPlace,
+  palette: Palette,
 ) => {
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -101,6 +103,7 @@ export const downloadImage = async (
         pxWidth: width,
         pxHeight: height,
         legend,
+        palette,
       }),
     ),
   );

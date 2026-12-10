@@ -1,8 +1,8 @@
-// The shared image: a view's chart, drawn by the page's own `ChartDrawing` in the light theme with
+// The shared image: a view's chart, drawn by the page's own `ChartDrawing`, with
 // Warpstar's address in its top left corner and each repo's name in a legend or where its line ends,
-// for the link preview (`api/og.ts`) and the page's PNG download, in the shape the page's Aspect
-// setting picks (and the page frames its chart in the same layout); or, for a link with no repos, the
-// landing page's title.
+// for the link preview (`api/og.ts`, always light) and the page's PNG download (in the page's theme),
+// in the shape the page's Aspect setting picks (and the page frames its chart in the same layout); or,
+// for a link with no repos, the landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
 // imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, Fragment, useId, type ReactNode } from "react";
@@ -16,7 +16,7 @@ import {
 } from "../lib/chart.js";
 import { legendGrid } from "../lib/legend.js";
 import { NAME_DY, XKCD_FONT } from "../lib/lettering.js";
-import { LIGHT } from "../lib/palette.js";
+import { LIGHT, type Palette } from "../lib/palette.js";
 import type { Aspect, View } from "../lib/view.js";
 import { ChartDrawing, halo, type ChartInk } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
@@ -289,13 +289,14 @@ export function CardDrawing({
   );
 }
 
-/** A view's chart in the light theme, `pxWidth` by `pxHeight`. */
+/** A view's chart in `palette`'s colors, `pxWidth` by `pxHeight`. */
 const chartCard = (
   chart: ChartOptions,
   fonts: CardFonts,
   pxWidth: number,
   pxHeight: number,
   place: LegendPlace,
+  palette: Palette,
   id: string,
 ) => {
   const card = cardLayout(chart, fonts.script, pxWidth, pxHeight, place);
@@ -311,7 +312,7 @@ const chartCard = (
     h(CardDrawing, {
       id,
       card,
-      colors: { ink: LIGHT.ink, page: LIGHT.page, ink3: LIGHT.ink3 },
+      colors: { ink: palette.ink, page: palette.page, ink3: palette.ink3 },
     }),
   );
 };
@@ -326,15 +327,18 @@ export function ShareCard({
   pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
   legend = "bottom",
+  palette = LIGHT,
 }: {
   chart: ChartOptions | null;
   fonts: CardFonts;
   pxWidth?: number;
   pxHeight?: number;
   legend?: LegendPlace;
+  /** The chart's colors: light for the link preview, the page's theme for the download. */
+  palette?: Palette;
 }) {
   const id = useId();
   return chart && chart.series.length > 0
-    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, id)
+    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, palette, id)
     : genericCard(fonts);
 }

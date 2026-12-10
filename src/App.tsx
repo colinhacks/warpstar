@@ -28,7 +28,8 @@ import { downloadCsv, downloadImage, fileStem } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain, type ChartOptions } from "./lib/chart";
-import { LIGHT } from "./lib/palette";
+import { PALETTES } from "./lib/palette";
+import { getTheme, subscribeTheme } from "./lib/theme";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { ASPECTS, formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
@@ -323,6 +324,7 @@ export function App() {
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
+  const theme = useSyncExternalStore(subscribeTheme, getTheme);
 
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
@@ -399,12 +401,13 @@ export function App() {
   const copyLink = () =>
     navigator.clipboard.writeText(window.location.href).then(flashCopied, () => {});
 
-  // The image is always light, so each repo takes its slot's light color.
+  // The image is drawn in the page's theme, each repo in its slot's color there.
+  const palette = PALETTES[theme];
   const imageChart: ChartOptions = {
     series: ready.map((e) => ({
       id: e.key,
       label: e.data.meta.fullName,
-      color: LIGHT.series[e.slot % LIGHT.series.length] as string,
+      color: palette.series[e.slot % palette.series.length] as string,
       history: e.data.history,
     })),
     scale: view.scale,
@@ -413,9 +416,13 @@ export function App() {
     zoomed,
   };
   const saveImage = () =>
-    downloadImage(imageChart, `${fileStem(data)}.png`, IMAGE_SIZES[view.aspect], view.legend).catch(
-      flashImageFailed,
-    );
+    downloadImage(
+      imageChart,
+      `${fileStem(data)}.png`,
+      IMAGE_SIZES[view.aspect],
+      view.legend,
+      palette,
+    ).catch(flashImageFailed);
 
   const scaleOptions = (
     <Options
