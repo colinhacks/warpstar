@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultView } from "../src/lib/view";
 
 // The page as Vite builds it: index.html with its script swapped for the bundle.
 const BUILT = readFileSync("index.html", "utf8").replace(
@@ -88,10 +89,7 @@ describe("GET /api/page", () => {
 
   it("escapes what it writes", async () => {
     const { shareTags } = await import("./page");
-    const tags = shareTags(
-      { repos: ['a"b/<c>&d'], scale: "linear", align: "date", range: null },
-      "https://x.test",
-    );
+    const tags = shareTags({ ...defaultView, repos: ['a"b/<c>&d'] }, "https://x.test");
     expect(tags).not.toMatch(/<c>|"b|&d/);
     expect(tags).toContain("&#60;c&#62;&#38;d");
   });

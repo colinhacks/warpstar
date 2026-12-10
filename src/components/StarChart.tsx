@@ -31,6 +31,8 @@ interface StarChartProps {
   /** Inclusive x range, in UTC days or days since each first star. */
   domain: [number, number];
   zoomed: boolean;
+  /** Each repo's name where its line ends. */
+  endNames?: boolean;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 }
@@ -47,7 +49,16 @@ const textWidth = (text: string, size: number) => {
 
 const COLORS = { ink: "var(--ink)", page: "var(--page)" };
 
-function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }: StarChartProps) {
+function StarChartImpl({
+  series,
+  scale,
+  align,
+  domain,
+  zoomed,
+  endNames = false,
+  onZoom,
+  onReset,
+}: StarChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const drawingId = useId();
   const [width, setWidth] = useState(0);
@@ -82,8 +93,9 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
       height,
       size,
       measure: textWidth,
+      endNames,
     });
-  }, [series, scale, align, domain, zoomed, prepared, width, fontsReady]);
+  }, [series, scale, align, domain, zoomed, endNames, prepared, width, fontsReady]);
   const { height, size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
 
   const plotX = (event: PointerEvent<SVGSVGElement>) => {
@@ -167,7 +179,9 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
     }
     // With more than one repo, and no names at the lines' ends, each value says whose it is.
     const texts = hover.rows.map(({ s, value }) =>
-      series.length > 1 ? `${names.get(s.id)} ${formatFull(value)}` : formatFull(value),
+      series.length > 1 && !endNames
+        ? `${names.get(s.id)} ${formatFull(value)}`
+        : formatFull(value),
     );
     const widest = Math.max(...texts.map((t) => textWidth(t, size.value)));
     const left = hover.px + 12 + widest > innerW;
@@ -189,7 +203,7 @@ function StarChartImpl({ series, scale, align, domain, zoomed, onZoom, onReset }
       anchor: left ? ("end" as const) : ("start" as const),
       date: { w: date, x: Math.min(innerW - date / 2, Math.max(date / 2, hover.px)) },
     };
-  }, [hover, innerW, innerH, yOf, size, series.length, names]);
+  }, [hover, innerW, innerH, yOf, size, series.length, endNames, names]);
 
   // While a date is written on the axis, the ticks it would cover give way to it whole.
   const visibleTicks = layout.xTicks.filter((t) => {

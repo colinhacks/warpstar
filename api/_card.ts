@@ -8,7 +8,7 @@ import { Resvg } from "@resvg/resvg-js";
 import opentype from "opentype.js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ShareCard } from "../src/components/ShareCard.js";
+import { ShareCard, type LegendPlace } from "../src/components/ShareCard.js";
 import type { ChartOptions } from "../src/lib/chart.js";
 
 const font = (file: string) => fileURLToPath(new URL(`./_fonts/${file}`, import.meta.url));
@@ -33,15 +33,15 @@ const measureWith = (font: opentype.Font) => (text: string, size: number) =>
   font.getAdvanceWidth(text, size, { kerning: true });
 
 /** The card's SVG markup, for a view's chart or, with none, the generic card. */
-export const cardSvg = (chart: ChartOptions | null) => {
+export const cardSvg = (chart: ChartOptions | null, legend: LegendPlace = "bottom") => {
   const { script, wordmark } = loadMetrics();
   const fonts = { script: measureWith(script), wordmark: measureWith(wordmark) };
-  return renderToStaticMarkup(createElement(ShareCard, { chart, fonts }));
+  return renderToStaticMarkup(createElement(ShareCard, { chart, fonts, legend }));
 };
 
 /** The card as a PNG. */
-export const renderCard = (chart: ChartOptions | null) =>
-  new Resvg(cardSvg(chart), {
+export const renderCard = (chart: ChartOptions | null, legend?: LegendPlace) =>
+  new Resvg(cardSvg(chart, legend), {
     font: { loadSystemFonts: false, fontFiles: FONT_FILES, defaultFontFamily: "xkcd Script" },
   })
     .render()

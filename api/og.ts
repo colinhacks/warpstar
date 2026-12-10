@@ -80,6 +80,7 @@ export async function GET(request: Request) {
           view,
           loaded.map((l) => l?.data ?? null),
         ),
+        view.legend,
       ),
       complete ? LONG : SHORT,
     );

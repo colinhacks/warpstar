@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { cx } from "./ui";
 import { XKCD_FONT } from "../lib/lettering";
 
 export interface LegendItem {
@@ -8,16 +9,29 @@ export interface LegendItem {
 }
 
 /**
- * Under the chart: each repo's line in its color beside its full name, centered and wrapping, as the
- * shared image draws its legend (src/components/ShareCard.ts). It lists every repo in the link from the
- * first paint, loaded or not, so it never changes height as they arrive.
+ * Each repo's line in its color beside its full name, as the shared image draws its legend
+ * (src/components/ShareCard.ts): under the chart, centered and wrapping, or with `column` one name per
+ * row. It lists every repo in the link from the first paint, loaded or not, so it never changes size
+ * as they arrive.
  */
-export function ChartLegend({ items }: { items: LegendItem[] }) {
+export function ChartLegend({
+  items,
+  column = false,
+  className,
+}: {
+  items: LegendItem[];
+  column?: boolean;
+  className?: string;
+}) {
   const sketch = useId();
   return (
     <ul
       aria-label="Legend"
-      className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[15px] leading-6 sm:text-[17px]"
+      className={cx(
+        "flex gap-x-5 gap-y-1 text-[15px] leading-6 sm:text-[17px]",
+        column ? "flex-col" : "flex-wrap justify-center",
+        className,
+      )}
       style={{ fontFamily: XKCD_FONT }}
     >
       {items.map((item, i) => (

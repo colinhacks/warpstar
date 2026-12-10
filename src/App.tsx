@@ -19,8 +19,7 @@ import {
   VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLegend } from "./components/ChartLegend";
-import { ImageExport } from "./components/ImageExport";
-import type { LegendPlace } from "./components/ShareCard";
+import { ImageExport, LEGENDS } from "./components/ImageExport";
 import { ChartLoader } from "./components/ChartLoader";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
@@ -276,10 +275,10 @@ function PhoneExports({ actions, className }: { actions: ChartAction[]; classNam
   );
 }
 
-/** The chart's exports, in a column beside it. */
+/** The chart's exports, side by side at the foot of the sidebar. */
 function Exports({ actions, className }: { actions: ChartAction[]; className?: string }) {
   return (
-    <div className={cx("flex flex-col items-start", className)}>
+    <div className={cx("flex items-center gap-4", className)}>
       {actions.map((action) => (
         <button
           key={action.title}
@@ -406,10 +405,11 @@ export function App() {
     domain,
     zoomed,
   };
-  const saveImage = (size: ImageSize, legend: LegendPlace) => {
+  const saveImage = (size: ImageSize) => {
     setExporting(false);
-    downloadImage(imageChart, `${fileStem(data)}.png`, size, legend).catch(flashImageFailed);
+    downloadImage(imageChart, `${fileStem(data)}.png`, size, view.legend).catch(flashImageFailed);
   };
+  const setLegend = (legend: View["legend"]) => setView((v) => ({ ...v, legend }));
 
   const scaleOptions = (
     <Options
@@ -433,16 +433,24 @@ export function App() {
       onChange={(align) => setView((v) => (v.align === align ? v : { ...v, align, range: null }))}
     />
   );
+  const legendOptions = (
+    <Options label="Names" value={view.legend} options={LEGENDS} onChange={setLegend} />
+  );
   const settings = charted && (
     <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
       <Setting label="Scale">{scaleOptions}</Setting>
       <Setting label="Timeline">{timelineOptions}</Setting>
+      <Setting label="Names">{legendOptions}</Setting>
     </dl>
   );
 
   if (entries.length === 0) {
     return <Landing onAdd={handleAdd} />;
   }
+
+  const legendItems = entries
+    .filter((e) => e.status !== "error")
+    .map((e) => ({ key: e.key, name: e.name, color: seriesColor(e.slot) }));
 
   const actions: ChartAction[] = [
     {
@@ -467,8 +475,9 @@ export function App() {
     },
   ];
 
-  // Three columns, the sidebar and the exports as wide as each other, so the chart sits in the
-  // page's middle; the whole block sits in the middle of the window too. A phone stacks them.
+  // Three columns, the sidebar and a third as wide, so the chart sits in the page's middle; the
+  // third holds the repos' names when they go beside the chart. The whole block sits in the middle
+  // of the window too. A phone stacks them.
   return (
     <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
@@ -500,6 +509,9 @@ export function App() {
           </div>
 
           {settings}
+          {charted && (
+            <Exports actions={actions} className="mt-5 border-t border-fill-2 pt-4 max-lg:hidden" />
+          )}
         </aside>
 
         {/* The loader, the chart and the controls under it keep one size from the first paint, so
@@ -508,6 +520,17 @@ export function App() {
         <main className={cx("mt-4 transition-opacity lg:mt-0", charted && loading && "opacity-70")}>
           <div className="chart-frame">
             <div>
+              {view.legend === "right" && (
+                // Beside the chart, in the page's right column and centered on the chart's height.
+                <div
+                  className={cx(
+                    "absolute inset-y-0 left-[calc(100%+48px)] flex w-[248px] items-center max-lg:hidden",
+                    !charted && "invisible",
+                  )}
+                >
+                  <ChartLegend column items={legendItems} />
+                </div>
+              )}
               {charted ? (
                 <StarChart
                   series={series}
@@ -515,6 +538,7 @@ export function App() {
                   align={view.align}
                   domain={domain}
                   zoomed={zoomed}
+                  endNames={view.legend === "ends"}
                   onZoom={onZoom}
                   onReset={onReset}
                 />
@@ -528,11 +552,13 @@ export function App() {
             </div>
           </div>
           <div className={cx(!charted && "invisible")} inert={!charted}>
-            <ChartLegend
-              items={entries
-                .filter((e) => e.status !== "error")
-                .map((e) => ({ key: e.key, name: e.name, color: seriesColor(e.slot) }))}
-            />
+            {/* A phone has no room beside the chart, so its names stay under it. */}
+            {view.legend !== "ends" && (
+              <ChartLegend
+                items={legendItems}
+                className={cx("mt-2", view.legend === "right" && "lg:hidden")}
+              />
+            )}
             <ZoomHint
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
               onReset={onReset}
@@ -540,16 +566,17 @@ export function App() {
             <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
               {scaleOptions}
               {timelineOptions}
+              <div className="col-span-2 grid">{legendOptions}</div>
             </div>
             <PhoneExports actions={actions} className="mt-4 lg:hidden" />
           </div>
         </main>
-
-        {charted && <Exports actions={actions} className="max-lg:hidden" />}
       </div>
       {exporting && charted && (
         <ImageExport
           chart={imageChart}
+          legend={view.legend}
+          onLegend={setLegend}
           onDownload={saveImage}
           onClose={() => setExporting(false)}
         />

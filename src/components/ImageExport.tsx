@@ -14,22 +14,13 @@ const PRESETS = {
 } satisfies Record<string, { label: string; size: ImageSize }>;
 type Preset = keyof typeof PRESETS;
 const KEY = "warpstar:image-size";
-const LEGEND_KEY = "warpstar:image-legend";
-const LEGENDS: Array<[LegendPlace, string]> = [
+
+/** Where the repos' names go, as the page's settings and this dialog offer it. */
+export const LEGENDS: Array<[LegendPlace, string]> = [
   ["bottom", "Below"],
   ["right", "Beside"],
-  ["ends", "At line ends"],
+  ["ends", "On lines"],
 ];
-
-/** Where the visitor last put the repos' names, kept in the browser; under the chart until then. */
-const savedLegend = (): LegendPlace => {
-  try {
-    const value = localStorage.getItem(LEGEND_KEY);
-    return LEGENDS.find(([place]) => place === value)?.[0] ?? "bottom";
-  } catch {
-    return "bottom";
-  }
-};
 
 const clampSize = ({ width, height }: ImageSize): ImageSize => ({
   width: Math.round(Math.min(MAX.width, Math.max(MIN.width, width))),
@@ -49,10 +40,9 @@ const savedSize = (): ImageSize => {
   return DEFAULT_IMAGE_SIZE;
 };
 
-const saveChoices = (size: ImageSize, legend: LegendPlace) => {
+const saveSize = (size: ImageSize) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(size));
-    localStorage.setItem(LEGEND_KEY, legend);
   } catch {
     // Storage blocked: the size lasts as long as the page.
   }
@@ -74,21 +64,25 @@ interface Drag {
  * its foot and their corner to set its size, the size in pixels to type, and a few common shapes.
  * The image is centered, so a handle moves it by half what it grows, and the size doubles the drag to
  * keep the handle under the pointer. The repos' names go under the chart, beside it or at the lines'
- * ends. The size and the names' place are kept for the next download.
+ * ends, the page's own setting, which the chart behind the dialog follows too. The size is kept for
+ * the next download.
  */
 export function ImageExport({
   chart,
+  legend,
+  onLegend,
   onDownload,
   onClose,
 }: {
   chart: ChartOptions;
-  onDownload: (size: ImageSize, legend: LegendPlace) => void;
+  legend: LegendPlace;
+  onLegend: (legend: LegendPlace) => void;
+  onDownload: (size: ImageSize) => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(savedSize);
-  const [legend, setLegend] = useState(savedLegend);
   const [area, setArea] = useState<ImageSize>({ width: 0, height: 0 });
   const [drag, setDrag] = useState<Drag | null>(null);
 
@@ -149,8 +143,8 @@ export function ImageExport({
   );
 
   const download = () => {
-    saveChoices(size, legend);
-    onDownload(size, legend);
+    saveSize(size);
+    onDownload(size);
   };
 
   const handle = "absolute z-10 flex touch-none items-center justify-center";
@@ -251,7 +245,7 @@ export function ImageExport({
           options={(Object.keys(PRESETS) as Preset[]).map((key) => [key, PRESETS[key].label])}
           onChange={(key) => setSize(PRESETS[key].size)}
         />
-        <Options label="Repo names" value={legend} options={LEGENDS} onChange={setLegend} />
+        <Options label="Repo names" value={legend} options={LEGENDS} onChange={onLegend} />
         <div className="ml-auto flex items-center gap-2 max-sm:w-full">
           <button
             type="button"

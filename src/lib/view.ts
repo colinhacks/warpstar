@@ -7,11 +7,19 @@ export interface View {
   align: "date" | "age";
   /** A dragged zoom, in UTC days (by date) or days since the first star (by age). */
   range: { from: number; to: number } | null;
+  /** Where each repo's name goes: a legend under the chart or beside it, or at the lines' ends. */
+  legend: "bottom" | "right" | "ends";
 }
 
 export const MAX_REPOS = 8;
 
-export const defaultView: View = { repos: [], scale: "linear", align: "date", range: null };
+export const defaultView: View = {
+  repos: [],
+  scale: "linear",
+  align: "date",
+  range: null,
+  legend: "bottom",
+};
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
@@ -45,11 +53,13 @@ export const parseView = (search: string): View => {
     }
   }
   const align = params.get("align") === "age" ? "age" : "date";
+  const legend = params.get("legend");
   return {
     repos,
     scale: params.get("scale") === "log" ? "log" : "linear",
     align,
     range: parseRange(params.get("range"), align),
+    legend: legend === "right" || legend === "ends" ? legend : "bottom",
   };
 };
 
@@ -69,6 +79,9 @@ export const formatView = (view: View) => {
   if (view.range) {
     const format = view.align === "date" ? isoDay : String;
     parts.push(`range=${format(view.range.from)}..${format(view.range.to)}`);
+  }
+  if (view.legend !== "bottom") {
+    parts.push(`legend=${view.legend}`);
   }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };

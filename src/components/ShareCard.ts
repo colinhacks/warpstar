@@ -15,6 +15,7 @@ import {
 import { legendGrid } from "../lib/legend.js";
 import { XKCD_FONT } from "../lib/lettering.js";
 import { LIGHT } from "../lib/palette.js";
+import type { View } from "../lib/view.js";
 import { ChartDrawing, halo } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
@@ -119,7 +120,7 @@ const ITEM_GAP = 22;
 const HEADROOM = 26;
 
 /** Where the image names each repo: a legend under the chart or beside it, or at the lines' ends. */
-export type LegendPlace = "bottom" | "right" | "ends";
+export type LegendPlace = View["legend"];
 /** Between the plot and a legend at its right. */
 const SIDE_GAP = 20;
 
