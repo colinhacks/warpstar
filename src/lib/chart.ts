@@ -31,25 +31,22 @@ export interface Point {
   y: number;
 }
 
-/** Lettering sizes, a step smaller on a phone. */
+/** Lettering sizes: the image's, and a phone's a step smaller. */
 export const LARGE = { tick: 15, label: 17, value: 15 };
 export const SMALL = { tick: 13, label: 15, value: 13 };
 
 /**
- * The chart's height: about square below `narrowBelow` wide, so a phone's fills the screen under the
- * repos, else `ratio` of the width. `.chart-frame` in index.css sizes the chart's box the same way, so
- * whatever stands in for the chart takes its exact place; its test holds the two together.
+ * The page's chart box: below `framedFrom` wide, a phone's, about square so it fills the screen under
+ * the repos; from there, the downloaded image's frame, laid out as the image is (ShareCard's
+ * `cardLayout`). `.chart-area` in index.css sizes the box the same way, so whatever stands in for the
+ * chart takes its exact place; its test holds the two together.
  */
-export const CHART_HEIGHT = { narrowBelow: 560, min: 320, max: 460, ratio: 0.62, wideMax: 500 };
+export const CHART_BOX = { framedFrom: 560, min: 320, max: 460 };
 
-/** The page's chart size for a column `width` wide: lettering and height step down on a phone. */
+/** A phone's chart: its lettering a step smaller, and its height. */
 export const chartSize = (width: number) => {
-  const { narrowBelow, min, max, ratio, wideMax } = CHART_HEIGHT;
-  const narrow = width < narrowBelow;
-  return {
-    size: narrow ? SMALL : LARGE,
-    height: narrow ? Math.min(max, Math.max(min, width)) : Math.min(wideMax, width * ratio),
-  };
+  const { min, max } = CHART_BOX;
+  return { size: SMALL, height: Math.min(max, Math.max(min, width)) };
 };
 
 export const firstAtOrAfter = (points: Point[], x: number) => {

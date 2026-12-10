@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -19,17 +20,17 @@ import {
   VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLegend } from "./components/ChartLegend";
-import { ImageExport, LEGENDS } from "./components/ImageExport";
 import { ChartLoader } from "./components/ChartLoader";
+import { IMAGE_SIZES, type LegendPlace } from "./components/ShareCard";
 import { StarChart, type ChartSeries } from "./components/StarChart";
 import { cx, DownloadIcon, LinkIcon, LogoMark, StarIcon } from "./components/ui";
-import { downloadCsv, downloadImage, fileStem, type ImageSize } from "./lib/export";
+import { downloadCsv, downloadImage, fileStem } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain, type ChartOptions } from "./lib/chart";
 import { LIGHT } from "./lib/palette";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
-import { formatView, MAX_REPOS, parseView, type View } from "./lib/view";
+import { ASPECTS, formatView, MAX_REPOS, parseView, type View } from "./lib/view";
 import { seriesColor, useRepos, type RepoEntry } from "./state/useRepos";
 
 const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
@@ -39,6 +40,13 @@ const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
 ];
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
+
+/** Where the repos' names go, as the settings offer it. */
+const LEGENDS: Array<[LegendPlace, string]> = [
+  ["bottom", "Below"],
+  ["right", "Beside"],
+  ["ends", "On lines"],
+];
 
 /** A signed-in visitor's pinned and most-starred repos: null while they load, [] when signed out. */
 const useYourRepos = () => {
@@ -315,7 +323,6 @@ export function App() {
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
-  const [exporting, setExporting] = useState(false);
 
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
@@ -405,11 +412,10 @@ export function App() {
     domain,
     zoomed,
   };
-  const saveImage = (size: ImageSize) => {
-    setExporting(false);
-    downloadImage(imageChart, `${fileStem(data)}.png`, size, view.legend).catch(flashImageFailed);
-  };
-  const setLegend = (legend: View["legend"]) => setView((v) => ({ ...v, legend }));
+  const saveImage = () =>
+    downloadImage(imageChart, `${fileStem(data)}.png`, IMAGE_SIZES[view.aspect], view.legend).catch(
+      flashImageFailed,
+    );
 
   const scaleOptions = (
     <Options
@@ -434,13 +440,27 @@ export function App() {
     />
   );
   const legendOptions = (
-    <Options label="Names" value={view.legend} options={LEGENDS} onChange={setLegend} />
+    <Options
+      label="Names"
+      value={view.legend}
+      options={LEGENDS}
+      onChange={(legend) => setView((v) => ({ ...v, legend }))}
+    />
+  );
+  const aspectOptions = (
+    <Options
+      label="Aspect"
+      value={view.aspect}
+      options={ASPECTS.map((aspect) => [aspect, aspect])}
+      onChange={(aspect) => setView((v) => ({ ...v, aspect }))}
+    />
   );
   const settings = charted && (
     <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
       <Setting label="Scale">{scaleOptions}</Setting>
       <Setting label="Timeline">{timelineOptions}</Setting>
       <Setting label="Names">{legendOptions}</Setting>
+      <Setting label="Aspect">{aspectOptions}</Setting>
     </dl>
   );
 
@@ -456,9 +476,9 @@ export function App() {
     {
       icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
       label: imageFailed ? "Couldn't save" : "PNG",
-      title: "Download the chart as an image",
+      title: `Download the chart as a ${IMAGE_SIZES[view.aspect].width} × ${IMAGE_SIZES[view.aspect].height} image`,
       className: cx(imageFailed && "text-danger"),
-      onClick: () => setExporting(true),
+      onClick: () => void saveImage(),
     },
     {
       icon: <DownloadIcon className="size-3.5 translate-y-[0.7px]" />,
@@ -475,9 +495,8 @@ export function App() {
     },
   ];
 
-  // Three columns, the sidebar and a third as wide, so the chart sits in the page's middle; the
-  // third holds the repos' names when they go beside the chart. The whole block sits in the middle
-  // of the window too. A phone stacks them.
+  // Three columns, the sidebar and a third as wide, so the chart sits in the page's middle. The whole
+  // block sits in the middle of the window too. A phone stacks them.
   return (
     <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
@@ -516,21 +535,24 @@ export function App() {
 
         {/* The loader, the chart and the controls under it keep one size from the first paint, so
             nothing moves when the repos arrive: the box is the chart's, and the controls are laid out
-            but hidden until there's a chart to work. */}
-        <main className={cx("mt-4 transition-opacity lg:mt-0", charted && loading && "opacity-70")}>
-          <div className="chart-frame">
+            but hidden until there's a chart to work. Where the page has room, the box is the
+            downloaded image's frame, with the repos' names inside it; a phone's is about square, with
+            the names under it. */}
+        <main
+          className={cx(
+            "chart-area mt-4 transition-opacity lg:mt-0",
+            charted && loading && "opacity-70",
+          )}
+        >
+          <div
+            className="chart-frame"
+            style={
+              {
+                "--aspect": IMAGE_SIZES[view.aspect].width / IMAGE_SIZES[view.aspect].height,
+              } as CSSProperties
+            }
+          >
             <div>
-              {view.legend === "right" && (
-                // Beside the chart, in the page's right column and centered on the chart's height.
-                <div
-                  className={cx(
-                    "absolute inset-y-0 left-[calc(100%+48px)] flex w-[248px] items-center max-lg:hidden",
-                    !charted && "invisible",
-                  )}
-                >
-                  <ChartLegend column items={legendItems} />
-                </div>
-              )}
               {charted ? (
                 <StarChart
                   series={series}
@@ -538,7 +560,8 @@ export function App() {
                   align={view.align}
                   domain={domain}
                   zoomed={zoomed}
-                  endNames={view.legend === "ends"}
+                  legend={view.legend}
+                  aspect={view.aspect}
                   onZoom={onZoom}
                   onReset={onReset}
                 />
@@ -552,12 +575,8 @@ export function App() {
             </div>
           </div>
           <div className={cx(!charted && "invisible")} inert={!charted}>
-            {/* A phone has no room beside the chart, so its names stay under it. */}
             {view.legend !== "ends" && (
-              <ChartLegend
-                items={legendItems}
-                className={cx("mt-2", view.legend === "right" && "lg:hidden")}
-              />
+              <ChartLegend items={legendItems} className="chart-phone-only mt-2" />
             )}
             <ZoomHint
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
@@ -567,20 +586,12 @@ export function App() {
               {scaleOptions}
               {timelineOptions}
               <div className="col-span-2 grid">{legendOptions}</div>
+              <div className="col-span-2 grid">{aspectOptions}</div>
             </div>
             <PhoneExports actions={actions} className="mt-4 lg:hidden" />
           </div>
         </main>
       </div>
-      {exporting && charted && (
-        <ImageExport
-          chart={imageChart}
-          legend={view.legend}
-          onLegend={setLegend}
-          onDownload={saveImage}
-          onClose={() => setExporting(false)}
-        />
-      )}
       <Credit className="px-4 pb-6 lg:absolute lg:right-8 lg:bottom-5 lg:left-8 lg:flex-row lg:justify-between lg:gap-1 lg:p-0 lg:text-left" />
     </div>
   );

@@ -1,13 +1,7 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import {
-  CARD_WIDTH,
-  DOWNLOAD_HEIGHT,
-  ShareCard,
-  type CardFonts,
-  type LegendPlace,
-} from "../components/ShareCard";
+import { ShareCard, type CardFonts, type LegendPlace } from "../components/ShareCard";
 import type { ChartOptions } from "./chart";
 import { DAY_MS, type RepoData } from "./github";
 import { cumulative } from "./history";
@@ -87,9 +81,6 @@ export interface ImageSize {
   height: number;
 }
 
-/** The downloaded image's size until the visitor sets another: 16:9, the shape X shows whole in a feed. */
-export const DEFAULT_IMAGE_SIZE: ImageSize = { width: CARD_WIDTH, height: DOWNLOAD_HEIGHT };
-
 /**
  * Downloads the shared image of `chart` at `size`. An SVG drawn as an image can't reach the page's
  * fonts, so the handwriting travels inside it.
@@ -97,8 +88,8 @@ export const DEFAULT_IMAGE_SIZE: ImageSize = { width: CARD_WIDTH, height: DOWNLO
 export const downloadImage = async (
   chart: ChartOptions,
   filename: string,
-  { width, height }: ImageSize = DEFAULT_IMAGE_SIZE,
-  legend?: LegendPlace,
+  { width, height }: ImageSize,
+  legend: LegendPlace,
 ) => {
   const host = document.createElement("div");
   const root = createRoot(host);

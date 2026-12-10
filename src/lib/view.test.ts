@@ -16,10 +16,11 @@ describe("view URLs", () => {
       align: "date" as const,
       range: { from: 20454, to: 20600 },
       legend: "right" as const,
+      aspect: "4:5" as const,
     };
     const search = formatView(view);
     expect(search).toBe(
-      "?repos=denoland/deno,vitejs/vite&scale=log&range=2026-01-01..2026-05-27&legend=right",
+      "?repos=denoland/deno,vitejs/vite&scale=log&range=2026-01-01..2026-05-27&legend=right&aspect=4:5",
     );
     expect(parseView(search)).toEqual(view);
   });
@@ -30,7 +31,7 @@ describe("view URLs", () => {
 
   it("takes GitHub links and drops invalid, duplicate and unknown values", () => {
     const view = parseView(
-      "?repos=a/b,A/B,nope,https://github.com/c/d&scale=bogus&range=zzz&legend=top&metric=new",
+      "?repos=a/b,A/B,nope,https://github.com/c/d&scale=bogus&range=zzz&legend=top&aspect=3:2&metric=new",
     );
     expect(view).toEqual({ ...defaultView, repos: ["a/b", "c/d"] });
   });

@@ -1,28 +1,30 @@
 // The shared image: a view's chart, drawn by the page's own `ChartDrawing` in the light theme with
-// Warpstar's address in its top left corner and each repo's name where its line ends, for the link
-// preview (`api/og.ts`) and the page's PNG download, at whatever size the visitor sets it to; or, for
-// a link with no repos, the landing page's title.
+// Warpstar's address in its top left corner and each repo's name in a legend or where its line ends,
+// for the link preview (`api/og.ts`) and the page's PNG download, in the shape the page's Aspect
+// setting picks (and the page frames its chart in the same layout); or, for a link with no repos, the
+// landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
 // imports to `.ts` files only (see AGENTS.md).
-import { createElement as h, useId, type ReactNode } from "react";
+import { createElement as h, Fragment, useId, type ReactNode } from "react";
 import {
   LARGE,
   layoutChart,
   prepareSeries,
+  type ChartLayout,
   type ChartOptions,
   type Measure,
 } from "../lib/chart.js";
 import { legendGrid } from "../lib/legend.js";
 import { NAME_DY, XKCD_FONT } from "../lib/lettering.js";
 import { LIGHT } from "../lib/palette.js";
-import type { View } from "../lib/view.js";
-import { ChartDrawing, halo } from "./ChartDrawing.js";
+import type { Aspect, View } from "../lib/view.js";
+import { ChartDrawing, halo, type ChartInk } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
 /** The link preview's size in pixels: X's and Open Graph's large card. */
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
-/** The downloaded image's height: 16:9, the shape X shows whole in a feed. */
+/** The downloaded image's height at 16:9, the shape X shows whole in a feed. */
 export const DOWNLOAD_HEIGHT = 675;
 /** The landing title is laid out at 800 by 420 and drawn at 1.5x. */
 const SCALE = 1.5;
@@ -105,6 +107,13 @@ const genericCard = (fonts: CardFonts) => {
   );
 };
 
+/** The downloaded image's size in pixels for each shape the page offers. */
+export const IMAGE_SIZES: Record<Aspect, { width: number; height: number }> = {
+  "16:9": { width: CARD_WIDTH, height: DOWNLOAD_HEIGHT },
+  "1:1": { width: 1200, height: 1200 },
+  "4:5": { width: 1080, height: 1350 },
+};
+
 /**
  * The chart is laid out at half size and drawn at 2x, so its lettering reads in a feed. An image
  * bigger than the download's 1200 by 675 both ways is drawn bigger still, so it holds the same
@@ -125,25 +134,25 @@ export type LegendPlace = View["legend"];
 const SIDE_GAP = 20;
 
 /**
- * A view's chart and each repo's full name: in a legend under it (centered, in even rows when one
- * won't hold it), beside it, or at its lines' ends.
+ * Where everything in the image goes, in its own units (`width` by `height`, drawn at `pxWidth /
+ * width`): the chart, placed at `origin`, and each repo's key with its full name, in a legend under it
+ * (centered, in even rows when one won't hold it) or beside it. With the names at the lines' ends
+ * there are no keys. The page frames its chart in this same layout, so it shows what downloads.
  */
-const chartCard = (
+export const cardLayout = (
   chart: ChartOptions,
-  fonts: CardFonts,
+  measure: Measure,
   pxWidth: number,
   pxHeight: number,
   place: LegendPlace,
-  id: string,
 ) => {
-  const legendSketch = `${id}-legend-sketch`;
   const scale = chartScale(pxWidth, pxHeight);
   const w = pxWidth / scale;
   const height = pxHeight / scale;
   const room = w - CHART_PAD.left - CHART_PAD.right;
   const items = chart.series.map((s) => ({
     ...s,
-    w: SWATCH + fonts.script(s.label, LARGE.label),
+    w: SWATCH + measure(s.label, LARGE.label),
   }));
   const grid =
     place === "bottom"
@@ -159,7 +168,7 @@ const chartCard = (
     width: room - column,
     height: height - CHART_PAD.top - CHART_PAD.bottom - legend,
     size: LARGE,
-    measure: fonts.script,
+    measure,
     headroom: HEADROOM,
     endNames: place === "ends",
   });
@@ -179,41 +188,66 @@ const chartCard = (
       y: plotMiddle + (i - (items.length - 1) / 2) * LEGEND_LINE,
     };
   };
-  const keys = (place === "ends" ? [] : items).flatMap((item, i) => {
-    const { x, y } = keyAt(i);
-    return [
-      h("path", {
-        key: `${item.id}-swatch`,
-        d: `M${x + 2},${y}H${x + 18}`,
-        filter: `url(#${legendSketch})`,
-        strokeWidth: 4,
-        strokeLinecap: "round",
-        style: { stroke: item.color, fill: "none" },
-      }),
-      h(
-        "text",
-        {
-          key: item.id,
-          x: x + SWATCH,
-          y,
-          dy: NAME_DY,
-          fontSize: LARGE.label,
-          style: { fill: LIGHT.ink },
-        },
-        item.label,
-      ),
-    ];
-  });
+  const keys =
+    place === "ends"
+      ? []
+      : items.map((item, i) => ({
+          id: item.id,
+          label: item.label,
+          color: item.color,
+          ...keyAt(i),
+        }));
+  return { width: w, height, origin: { x: CHART_PAD.left, y: CHART_PAD.top }, layout, keys };
+};
+
+export type CardLayout = ReturnType<typeof cardLayout>;
+
+/**
+ * The image's drawing, for an `<svg>` whose viewBox is the card's `width` by `height`: its background,
+ * Warpstar's address, the chart and the keys. `children` draw over the chart in the plot's
+ * coordinates. `ink3` is the address's quieter ink.
+ */
+export function CardDrawing({
+  id,
+  card,
+  colors,
+  xTicks,
+  children,
+}: {
+  id: string;
+  card: CardLayout;
+  colors: ChartInk & { ink3: string };
+  xTicks?: ChartLayout["xTicks"];
+  children?: ReactNode;
+}) {
+  const legendSketch = `${id}-legend-sketch`;
+  const { width: w, height } = card;
+  const keys = card.keys.flatMap(({ id: key, label, color, x, y }) => [
+    h("path", {
+      key: `${key}-swatch`,
+      d: `M${x + 2},${y}H${x + 18}`,
+      filter: `url(#${legendSketch})`,
+      strokeWidth: 4,
+      strokeLinecap: "round",
+      style: { stroke: color, fill: "none" },
+    }),
+    h(
+      "text",
+      {
+        key,
+        x: x + SWATCH,
+        y,
+        dy: NAME_DY,
+        fontSize: LARGE.label,
+        style: { fill: colors.ink },
+      },
+      label,
+    ),
+  ]);
   return h(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      width: pxWidth,
-      height: pxHeight,
-      viewBox: `0 0 ${w} ${height}`,
-      style: { fontFamily: XKCD_FONT },
-    },
-    h("rect", { width: w, height, style: { fill: LIGHT.page } }),
+    Fragment,
+    null,
+    h("rect", { width: w, height, style: { fill: colors.page } }),
     h(
       "defs",
       null,
@@ -232,11 +266,11 @@ const chartCard = (
     ),
     h(
       "g",
-      { transform: `translate(${CHART_PAD.left},${CHART_PAD.top})` },
+      { transform: `translate(${card.origin.x},${card.origin.y})` },
       h(
         ChartDrawing,
-        { id, layout, colors: { ink: LIGHT.ink, page: LIGHT.page } },
-        // In the headroom, which no line reaches, ringed in white in case a rule runs under it.
+        { id, layout: card.layout, colors, xTicks },
+        // In the headroom, which no line reaches, ringed in the page's colour in case a rule runs under it.
         h(
           "text",
           {
@@ -244,13 +278,41 @@ const chartCard = (
             y: -HEADROOM / 2 - 3,
             dy: NAME_DY,
             fontSize: LARGE.value,
-            style: { ...halo(LIGHT.page), fill: LIGHT.ink3 },
+            style: { ...halo(colors.page), fill: colors.ink3 },
           },
           "warpstar.dev",
         ),
+        children,
       ),
     ),
     ...keys,
+  );
+}
+
+/** A view's chart in the light theme, `pxWidth` by `pxHeight`. */
+const chartCard = (
+  chart: ChartOptions,
+  fonts: CardFonts,
+  pxWidth: number,
+  pxHeight: number,
+  place: LegendPlace,
+  id: string,
+) => {
+  const card = cardLayout(chart, fonts.script, pxWidth, pxHeight, place);
+  return h(
+    "svg",
+    {
+      xmlns: "http://www.w3.org/2000/svg",
+      width: pxWidth,
+      height: pxHeight,
+      viewBox: `0 0 ${card.width} ${card.height}`,
+      style: { fontFamily: XKCD_FONT },
+    },
+    h(CardDrawing, {
+      id,
+      card,
+      colors: { ink: LIGHT.ink, page: LIGHT.page, ink3: LIGHT.ink3 },
+    }),
   );
 };
 

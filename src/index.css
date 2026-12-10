@@ -95,20 +95,33 @@
 }
 
 @layer components {
-  /* The chart's box, sized as `chartSize` (src/lib/chart.ts) sizes the chart, so the loader and the
-     chart take the same place. */
-  .chart-frame {
-    container-type: inline-size;
+  /* The chart's area, sized as `CHART_BOX` (src/lib/chart.ts) says, so the loader and the chart take
+     the same place. On a phone the chart's box is about square, with the names under it; from
+     560px it is the downloaded image's frame, its shape `--aspect` (set on `.chart-frame`), as wide as
+     the area or as tall as the window allows, whichever is less. `--framed` tells the chart which. */
+  .chart-area {
+    container: chart / inline-size;
   }
 
   .chart-frame > * {
     position: relative;
     height: clamp(320px, 100cqw, 460px);
+    --framed: 0;
   }
 
-  @container (min-width: 560px) {
+  @container chart (min-width: 560px) {
     .chart-frame > * {
-      height: min(500px, 62cqw);
+      --framed: 1;
+      width: min(100%, clamp(320px, 100svh - 180px, 560px) * var(--aspect));
+      height: auto;
+      aspect-ratio: var(--aspect);
+      margin-inline: auto;
+      outline: 1px solid var(--fill-2);
+    }
+
+    /* Over the element's own display utility, which sits in a later layer. */
+    .chart-phone-only {
+      display: none !important;
     }
   }
 }

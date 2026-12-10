@@ -9,7 +9,12 @@ export interface View {
   range: { from: number; to: number } | null;
   /** Where each repo's name goes: a legend under the chart or beside it, or at the lines' ends. */
   legend: "bottom" | "right" | "ends";
+  /** The downloaded image's shape, which the page's chart is framed in. The link preview keeps its own. */
+  aspect: Aspect;
 }
+
+export const ASPECTS = ["16:9", "1:1", "4:5"] as const;
+export type Aspect = (typeof ASPECTS)[number];
 
 export const MAX_REPOS = 8;
 
@@ -19,6 +24,7 @@ export const defaultView: View = {
   align: "date",
   range: null,
   legend: "bottom",
+  aspect: "16:9",
 };
 
 const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -54,12 +60,14 @@ export const parseView = (search: string): View => {
   }
   const align = params.get("align") === "age" ? "age" : "date";
   const legend = params.get("legend");
+  const aspect = ASPECTS.find((a) => a === params.get("aspect"));
   return {
     repos,
     scale: params.get("scale") === "log" ? "log" : "linear",
     align,
     range: parseRange(params.get("range"), align),
     legend: legend === "right" || legend === "ends" ? legend : "bottom",
+    aspect: aspect ?? "16:9",
   };
 };
 
@@ -82,6 +90,9 @@ export const formatView = (view: View) => {
   }
   if (view.legend !== "bottom") {
     parts.push(`legend=${view.legend}`);
+  }
+  if (view.aspect !== "16:9") {
+    parts.push(`aspect=${view.aspect}`);
   }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };

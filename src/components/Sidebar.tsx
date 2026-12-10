@@ -439,7 +439,7 @@ export function Setting({
   );
 }
 
-/** Two choices on a track; the chosen one is a raised tab. 26px tall in a 32px row. */
+/** Choices on a track; the chosen one is a raised tab. 26px tall in a 32px row. */
 export function Options<T extends string>({
   label,
   value,

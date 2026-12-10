@@ -20,7 +20,9 @@ import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
 import { FIGURES_DY, XKCD_FONT } from "../lib/lettering";
+import type { Aspect } from "../lib/view";
 import { ChartDrawing, halo, sketchId } from "./ChartDrawing";
+import { CardDrawing, cardLayout, IMAGE_SIZES, type LegendPlace } from "./ShareCard";
 
 export type { ChartSeries };
 
@@ -31,8 +33,10 @@ interface StarChartProps {
   /** Inclusive x range, in UTC days or days since each first star. */
   domain: [number, number];
   zoomed: boolean;
-  /** Each repo's name where its line ends. */
-  endNames?: boolean;
+  /** Where the repos' names go, in the frame; on a phone, only whether they go at the lines' ends. */
+  legend: LegendPlace;
+  /** The downloaded image's shape, which a wide enough page frames the chart in. */
+  aspect: Aspect;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 }
@@ -47,7 +51,20 @@ const textWidth = (text: string, size: number) => {
   return canvas.measureText(text).width;
 };
 
-const COLORS = { ink: "var(--ink)", page: "var(--page)" };
+const COLORS = { ink: "var(--ink)", page: "var(--page)", ink3: "var(--ink-3)" };
+
+/**
+ * The chart's box and whether it is the downloaded image's frame, which `.chart-frame` in index.css
+ * decides by the room the page gives it and says in `--framed`.
+ */
+interface Box {
+  width: number;
+  framed: boolean;
+}
+const measureBox = (node: HTMLElement): Box => ({
+  width: node.getBoundingClientRect().width,
+  framed: getComputedStyle(node).getPropertyValue("--framed").trim() === "1",
+});
 
 function StarChartImpl({
   series,
@@ -55,13 +72,15 @@ function StarChartImpl({
   align,
   domain,
   zoomed,
-  endNames = false,
+  legend,
+  aspect,
   onZoom,
   onReset,
 }: StarChartProps) {
+  const endNames = legend === "ends";
   const wrapRef = useRef<HTMLDivElement>(null);
   const drawingId = useId();
-  const [width, setWidth] = useState(0);
+  const [box, setBox] = useState<Box>({ width: 0, framed: false });
   const [fontsReady, setFontsReady] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [brush, setBrush] = useState<{ from: number; to: number } | null>(null);
@@ -72,8 +91,13 @@ function StarChartImpl({
     if (!node) {
       return;
     }
-    setWidth(node.getBoundingClientRect().width);
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    setBox(measureBox(node));
+    const observer = new ResizeObserver(() =>
+      setBox((old) => {
+        const next = measureBox(node);
+        return next.width === old.width && next.framed === old.framed ? old : next;
+      }),
+    );
     observer.observe(node);
     // Labels are measured to fit them, so measure again once the handwriting font has loaded.
     void document.fonts.load(`15px ${XKCD_FONT}`).then(() => setFontsReady(true));
@@ -85,22 +109,37 @@ function StarChartImpl({
     const short = shortNames(series.map((s) => s.label));
     return new Map(series.map((s, i) => [s.id, short[i]]));
   }, [series]);
-  const layout = useMemo(() => {
-    const { size, height } = chartSize(width);
+  // In the frame, the image's own layout, scaled to fit; on a phone, the page's.
+  const card = useMemo(() => {
     void fontsReady; // A dependency only: the font's arrival changes what `textWidth` measures.
+    if (!box.framed) {
+      return null;
+    }
+    const { width, height } = IMAGE_SIZES[aspect];
+    return cardLayout({ series, scale, align, domain, zoomed }, textWidth, width, height, legend);
+  }, [box.framed, aspect, series, scale, align, domain, zoomed, legend, fontsReady]);
+  const layout = useMemo(() => {
+    if (card) {
+      return card.layout;
+    }
+    const { size, height } = chartSize(box.width);
+    void fontsReady;
     return layoutChart({ series, scale, align, domain, zoomed }, prepared, {
-      width,
+      width: box.width,
       height,
       size,
       measure: textWidth,
       endNames,
     });
-  }, [series, scale, align, domain, zoomed, endNames, prepared, width, fontsReady]);
-  const { height, size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
+  }, [card, series, scale, align, domain, zoomed, endNames, prepared, box.width, fontsReady]);
+  const { size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
+  // The drawing's units per page pixel, and where its plot starts in them.
+  const unit = card ? card.width / box.width : 1;
+  const plotLeft = (card?.origin.x ?? 0) + margin.left;
 
   const plotX = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return Math.min(innerW, Math.max(0, event.clientX - rect.left - margin.left));
+    return Math.min(innerW, Math.max(0, (event.clientX - rect.left) * unit - plotLeft));
   };
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
@@ -222,13 +261,81 @@ function StarChartImpl({
     .map((s) => `${s.label}: ${formatFull(cumulative(s.history.daily).at(-1) ?? 0)} stars`)
     .join(", ");
 
+  const overlays = (
+    <>
+      {brush && (
+        <rect
+          x={Math.min(brush.from, brush.to)}
+          width={Math.abs(brush.to - brush.from)}
+          height={innerH}
+          style={{ fill: "var(--ink)" }}
+          opacity={0.07}
+        />
+      )}
+      {hover && (
+        <g pointerEvents="none">
+          <line
+            x1={hover.px}
+            x2={hover.px}
+            y1={0}
+            y2={innerH}
+            strokeWidth={2}
+            strokeDasharray="6 6"
+            filter={`url(#${sketchId(drawingId)})`}
+            style={{ stroke: "var(--ink-3)" }}
+          />
+          {hover.rows.map(({ s, value }) => (
+            <circle
+              key={s.id}
+              cx={hover.px}
+              cy={yOf(value)}
+              r={5}
+              strokeWidth={2.5}
+              style={{ fill: s.color, stroke: "var(--page)" }}
+            />
+          ))}
+          {readout && (
+            <>
+              {readout.values.map((v) => (
+                <text
+                  key={v.id}
+                  x={readout.x}
+                  y={v.y}
+                  dy={FIGURES_DY}
+                  textAnchor={readout.anchor}
+                  fontSize={size.value}
+                  style={{ ...halo(COLORS.page), fill: v.color }}
+                >
+                  {v.text}
+                </text>
+              ))}
+              <g transform={`translate(${readout.date.x},${innerH + 24})`}>
+                <rect
+                  x={-readout.date.w / 2}
+                  y={-size.tick}
+                  width={readout.date.w}
+                  height={size.tick + 8}
+                  style={{ fill: "var(--page)" }}
+                />
+                <text textAnchor="middle" fontSize={size.tick} style={{ fill: COLORS.ink }}>
+                  {hover.title}
+                </text>
+              </g>
+            </>
+          )}
+        </g>
+      )}
+    </>
+  );
+
   return (
-    // Fills the chart's box (`.chart-frame`), which is `height` tall.
+    // Fills the chart's box (`.chart-frame`): on a phone its height, in the frame the image's shape.
     <div ref={wrapRef} className="relative h-full select-none">
-      {width > 0 && (
+      {box.width > 0 && (
         <svg
-          width={width}
-          height={height}
+          width={box.width}
+          height={card ? (box.width * card.height) / card.width : layout.height}
+          viewBox={card ? `0 0 ${card.width} ${card.height}` : undefined}
           role="img"
           aria-label={`Star history chart. ${summary}. Use the arrow keys to read values.`}
           tabIndex={0}
@@ -242,70 +349,15 @@ function StarChartImpl({
           onKeyDown={handleKeyDown}
           onBlur={() => setHoverX(null)}
         >
-          <ChartDrawing id={drawingId} layout={layout} colors={COLORS} xTicks={visibleTicks}>
-            {brush && (
-              <rect
-                x={Math.min(brush.from, brush.to)}
-                width={Math.abs(brush.to - brush.from)}
-                height={innerH}
-                style={{ fill: "var(--ink)" }}
-                opacity={0.07}
-              />
-            )}
-            {hover && (
-              <g pointerEvents="none">
-                <line
-                  x1={hover.px}
-                  x2={hover.px}
-                  y1={0}
-                  y2={innerH}
-                  strokeWidth={2}
-                  strokeDasharray="6 6"
-                  filter={`url(#${sketchId(drawingId)})`}
-                  style={{ stroke: "var(--ink-3)" }}
-                />
-                {hover.rows.map(({ s, value }) => (
-                  <circle
-                    key={s.id}
-                    cx={hover.px}
-                    cy={yOf(value)}
-                    r={5}
-                    strokeWidth={2.5}
-                    style={{ fill: s.color, stroke: "var(--page)" }}
-                  />
-                ))}
-                {readout && (
-                  <>
-                    {readout.values.map((v) => (
-                      <text
-                        key={v.id}
-                        x={readout.x}
-                        y={v.y}
-                        dy={FIGURES_DY}
-                        textAnchor={readout.anchor}
-                        fontSize={size.value}
-                        style={{ ...halo(COLORS.page), fill: v.color }}
-                      >
-                        {v.text}
-                      </text>
-                    ))}
-                    <g transform={`translate(${readout.date.x},${innerH + 24})`}>
-                      <rect
-                        x={-readout.date.w / 2}
-                        y={-size.tick}
-                        width={readout.date.w}
-                        height={size.tick + 8}
-                        style={{ fill: "var(--page)" }}
-                      />
-                      <text textAnchor="middle" fontSize={size.tick} style={{ fill: COLORS.ink }}>
-                        {hover.title}
-                      </text>
-                    </g>
-                  </>
-                )}
-              </g>
-            )}
-          </ChartDrawing>
+          {card ? (
+            <CardDrawing id={drawingId} card={card} colors={COLORS} xTicks={visibleTicks}>
+              {overlays}
+            </CardDrawing>
+          ) : (
+            <ChartDrawing id={drawingId} layout={layout} colors={COLORS} xTicks={visibleTicks}>
+              {overlays}
+            </ChartDrawing>
+          )}
         </svg>
       )}
     </div>
