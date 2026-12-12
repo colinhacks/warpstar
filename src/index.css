@@ -125,7 +125,8 @@
   /* The chart's area, sized as `CHART_BOX` (src/lib/chart.ts) says, so the loader and the chart take
      the same place. On a phone the chart's box is about square, with the names under it; from
      560px it is the downloaded image's frame, its shape `--aspect` (set on `.chart-frame`), as wide as
-     the area or as tall as the window allows, whichever is less. `--framed` tells the chart which. */
+     the area or as tall as the window allows, up to 640px tall, whichever is less. `--framed` tells
+     the chart which. */
   .chart-area {
     container: chart / inline-size;
   }
@@ -139,7 +140,7 @@
   @container chart (min-width: 560px) {
     .chart-frame > * {
       --framed: 1;
-      width: min(100%, clamp(320px, 100svh - 180px, 560px) * var(--aspect));
+      width: min(100%, clamp(320px, 100svh - 180px, 640px) * var(--aspect));
       height: auto;
       aspect-ratio: var(--aspect);
       margin-inline: auto;

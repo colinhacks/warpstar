@@ -421,7 +421,7 @@ export function RepoList({
   );
 }
 
-/** One labelled row of settings. */
+/** One labelled row of settings: 32px, or 36px on a phone, where the choices fill the row. */
 export function Setting({
   label,
   className,
@@ -432,9 +432,14 @@ export function Setting({
   children: ReactNode;
 }) {
   return (
-    <div className={cx("grid h-8 grid-cols-[72px_minmax(0,1fr)] leading-8", className)}>
+    <div
+      className={cx(
+        "grid h-8 grid-cols-[72px_minmax(0,1fr)] leading-8 max-lg:h-9 max-lg:leading-9",
+        className,
+      )}
+    >
       <dt className="text-ink-3">{label}</dt>
-      <dd className="flex h-8 min-w-0 items-center gap-2.5">{children}</dd>
+      <dd className="flex h-8 min-w-0 items-center gap-2.5 max-lg:h-9">{children}</dd>
     </div>
   );
 }
@@ -455,7 +460,7 @@ export function Options<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex rounded-[7px] bg-fill p-0.5 max-lg:rounded-[9px] max-lg:p-[3px]"
+      className="flex rounded-[7px] bg-fill p-0.5 max-lg:flex-1 max-lg:rounded-[9px] max-lg:p-[3px]"
     >
       {options.map(([option, text]) => (
         <button

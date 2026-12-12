@@ -452,8 +452,6 @@ export function App() {
       onChange={(aspect) => setView((v) => ({ ...v, aspect }))}
     />
   );
-  // On a phone, where no label stands beside them, the choices name what they choose.
-  // A phone switches the theme from its header instead.
   const themeOptions = (
     <Options
       label="Theme"
@@ -465,48 +463,52 @@ export function App() {
       onChange={setTheme}
     />
   );
-  const stardustOptions = (phone: boolean) => (
+  const stardustOptions = (
     <Options
       label="Stardust"
       value={view.stardust ? "on" : "off"}
       options={[
-        ["off", phone ? "No stardust" : "Off"],
-        ["on", phone ? "Stardust" : "On"],
+        ["off", "Off"],
+        ["on", "On"],
       ]}
       onChange={(value) => setView((v) => ({ ...v, stardust: value === "on" }))}
     />
   );
-  const skyOptions = (phone: boolean) => (
+  const skyOptions = (
     <Options
       label="Sky"
       value={view.sky}
       options={[
-        ["page", phone ? "No sky" : "Plain"],
-        ["night", phone ? "Night sky" : "Night"],
+        ["page", "Plain"],
+        ["night", "Night"],
       ]}
       onChange={(sky) => setView((v) => ({ ...v, sky }))}
     />
   );
-  const milestoneOptions = (phone: boolean) => (
+  const milestoneOptions = (
     <Options
       label="Milestones"
       value={view.milestones ? "on" : "off"}
       options={[
-        ["off", phone ? "No milestones" : "Off"],
-        ["on", phone ? "Milestones" : "On"],
+        ["off", "Off"],
+        ["on", "On"],
       ]}
       onChange={(value) => setView((v) => ({ ...v, milestones: value === "on" }))}
     />
   );
-  const settings = charted && (
-    <dl className="mt-7 border-t border-fill-2 pt-5 max-lg:hidden">
+  // The same labeled rows in the sidebar and, on a phone, under the chart. A phone switches the theme
+  // from its header instead.
+  const settings = (className: string) => (
+    <dl className={className}>
       <Setting label="Timeline">{timelineOptions}</Setting>
       <Setting label="Names">{legendOptions}</Setting>
       <Setting label="Aspect">{aspectOptions}</Setting>
-      <Setting label="Theme">{themeOptions}</Setting>
-      <Setting label="Stardust">{stardustOptions(false)}</Setting>
-      <Setting label="Sky">{skyOptions(false)}</Setting>
-      <Setting label="Milestones">{milestoneOptions(false)}</Setting>
+      <Setting label="Theme" className="max-lg:hidden">
+        {themeOptions}
+      </Setting>
+      <Setting label="Stardust">{stardustOptions}</Setting>
+      <Setting label="Sky">{skyOptions}</Setting>
+      <Setting label="Milestones">{milestoneOptions}</Setting>
     </dl>
   );
 
@@ -542,8 +544,8 @@ export function App() {
     },
   ];
 
-  // Three columns, the sidebar and a third as wide, so the chart sits in the page's middle. The whole
-  // block sits in the middle of the window too. A phone stacks them.
+  // Two columns, the sidebar and the chart, which takes the rest of the width up to its frame's cap
+  // (index.css). The whole block sits in the middle of the window. A phone stacks them.
   return (
     // The repos' colors in the sidebar follow the chart's into the night sky (`data-sky` in index.css).
     <div
@@ -552,7 +554,7 @@ export function App() {
     >
       {/* A phone has its own sign-in in the sidebar's header. */}
       <TopBar className="max-lg:hidden" />
-      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)_248px] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
+      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
         <aside>
           <header className="flex h-10 items-center justify-between lg:h-5">
             <h1 className="flex items-center">
@@ -578,7 +580,7 @@ export function App() {
             <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
           </div>
 
-          {settings}
+          {charted && settings("mt-7 border-t border-fill-2 pt-5 max-lg:hidden")}
           {charted && (
             <Exports actions={actions} className="mt-5 border-t border-fill-2 pt-4 max-lg:hidden" />
           )}
@@ -639,14 +641,7 @@ export function App() {
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
               onReset={onReset}
             />
-            <div className="mt-3 grid grid-cols-[auto_1fr] gap-2 lg:hidden">
-              <div className="col-span-2 grid">{timelineOptions}</div>
-              <div className="col-span-2 grid">{legendOptions}</div>
-              <div className="col-span-2 grid">{aspectOptions}</div>
-              {stardustOptions(true)}
-              {skyOptions(true)}
-              <div className="col-span-2 grid">{milestoneOptions(true)}</div>
-            </div>
+            {settings("mt-3 grid gap-2 lg:hidden")}
             <PhoneExports actions={actions} className="mt-4 lg:hidden" />
           </div>
         </main>
