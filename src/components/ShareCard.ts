@@ -18,7 +18,7 @@ import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
 import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
 import { chartInk, LIGHT, type ChartInk, type Palette } from "../lib/palette.js";
-import { defaultLook, type Aspect, type Look, type View } from "../lib/view.js";
+import { defaultLook, defaultView, type Aspect, type Look, type View } from "../lib/view.js";
 import { ChartDrawing, letteringInk, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
@@ -404,7 +404,7 @@ export function ShareCard({
   fonts,
   pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
-  legend = "bottom",
+  legend = defaultView.legend,
   look = defaultLook,
   palette = LIGHT,
 }: {

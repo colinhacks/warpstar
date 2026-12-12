@@ -7,7 +7,7 @@ export interface View {
   align: "date" | "age";
   /** A dragged zoom, in UTC days (by date) or days since the first star (by age). */
   range: { from: number; to: number } | null;
-  /** Where each repo's name goes: a legend under the chart or beside it, or at the lines' ends. */
+  /** Where each repo's name goes: at the lines' ends, or a legend under the chart or beside it. */
   legend: "bottom" | "right" | "ends";
   /** The downloaded image's shape, which the page's chart is framed in. The link preview keeps its own. */
   aspect: Aspect;
@@ -31,7 +31,7 @@ export const defaultView: View = {
   repos: [],
   align: "date",
   range: null,
-  legend: "bottom",
+  legend: "ends",
   aspect: "16:9",
   stardust: true,
   sky: "page",
@@ -84,7 +84,7 @@ export const parseView = (search: string): View => {
     repos,
     align,
     range: parseRange(params.get("range"), align),
-    legend: legend === "right" || legend === "ends" ? legend : "bottom",
+    legend: legend === "bottom" || legend === "right" ? legend : "ends",
     aspect: aspect ?? "16:9",
     stardust: params.get("stardust") !== "off",
     sky: params.get("sky") === "night" ? "night" : "page",
@@ -106,7 +106,7 @@ export const formatView = (view: View) => {
     const format = view.align === "date" ? isoDay : String;
     parts.push(`range=${format(view.range.from)}..${format(view.range.to)}`);
   }
-  if (view.legend !== "bottom") {
+  if (view.legend !== "ends") {
     parts.push(`legend=${view.legend}`);
   }
   if (view.aspect !== "16:9") {

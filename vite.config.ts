@@ -4,6 +4,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { configDefaults } from "vitest/config";
 
+// `API_PROXY=https://warpstar.dev pnpm dev` sends `/api` to that deployment instead, for a checkout
+// with no credentials of its own, whose GitHub calls would soon be rate limited. Sign-in doesn't work
+// through it: GitHub sends the visitor back to that deployment.
+const API_PROXY = process.env.API_PROXY;
+
 /** Serves the Vercel functions in `api/` during `vite dev`, one file per path, as Vercel does. */
 const api: Plugin = {
   name: "kirby-api",
@@ -14,6 +19,9 @@ const api: Plugin = {
     const { mode, envDir, root } = server.config;
     for (const [key, value] of Object.entries(loadEnv(mode, envDir || root, ""))) {
       process.env[key] ??= value;
+    }
+    if (API_PROXY) {
+      return;
     }
     server.middlewares.use("/api", async (req, res, next) => {
       const url = new URL(req.originalUrl ?? "/", `http://${req.headers.host}`);
@@ -62,6 +70,7 @@ process.env.VITE_CARD_VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").sli
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), api],
+  server: API_PROXY ? { proxy: { "/api": { target: API_PROXY, changeOrigin: true } } } : {},
   // Frizz threads' worktrees sit in `.frizz/`, each with its own copy of the tests.
   test: { exclude: [...configDefaults.exclude, ".frizz/**"] },
 });
