@@ -161,12 +161,11 @@ function StarChartImpl({
   }, [card, colors.sky, layout]);
   const sky = card ? card.decor.panel : pageSky;
   const { size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
-  // The drawing's units per page pixel, and where its plot starts in them.
-  const unit = card ? card.width / box.width : 1;
   const plotLeft = (card?.origin.x ?? 0) + margin.left;
 
   const plotX = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
+    const unit = card && rect.width > 0 ? card.width / rect.width : 1;
     return Math.min(innerW, Math.max(0, (event.clientX - rect.left) * unit - plotLeft));
   };
 
@@ -389,13 +388,13 @@ function StarChartImpl({
       {box.width > 0 && (
         <svg
           ref={svgRef}
-          width={box.width}
-          height={card ? (box.width * card.height) / card.width : layout.height}
+          width={card ? undefined : box.width}
+          height={card ? undefined : layout.height}
           viewBox={card ? `0 0 ${card.width} ${card.height}` : undefined}
           role="img"
           aria-label={`Star history chart. ${summary}. Use the arrow keys to read values.`}
           tabIndex={0}
-          className="block cursor-crosshair touch-pan-y outline-none"
+          className={`block cursor-crosshair touch-pan-y outline-none${card ? " size-full" : ""}`}
           style={{ fontFamily: CHART_FONT }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

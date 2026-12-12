@@ -17,7 +17,6 @@ import {
   Setting,
   TextAction,
   THEME_NAMES,
-  ThemeToggle,
   VariadicCredit,
 } from "./components/Sidebar";
 import { ChartLegend } from "./components/ChartLegend";
@@ -79,21 +78,12 @@ const useYourRepos = () => {
   return loaded?.login === login ? loaded.repos : null;
 };
 
-/** The theme switch and sign-in, in the page's top right corner, on the landing page and beside the chart. */
-function TopBar({
-  theme,
-  onTheme,
-  className,
-}: {
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
-  className?: string;
-}) {
+/** Sign-in, in the page's top right corner, on the landing page and beside the chart. */
+function TopBar({ className }: { className?: string }) {
   return (
     <header
       className={cx("absolute top-0 right-4 flex h-16 items-center gap-2 sm:right-8", className)}
     >
-      <ThemeToggle theme={theme} onChange={onTheme} />
       <Account />
     </header>
   );
@@ -169,21 +159,13 @@ const CHIP_ROW =
   "flex flex-wrap justify-center gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] max-sm:*:shrink-0 max-sm:[&>:first-child]:ml-auto max-sm:[&>:last-child]:mr-auto";
 
 /** The page before anything is on the chart: one big field in the middle, like a search page. */
-function Landing({
-  onAdd,
-  theme,
-  onTheme,
-}: {
-  onAdd: (names: string[]) => string | null;
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
-}) {
+function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
   const yours = useYourRepos();
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   const add = (names: string[]) => void onAdd(names);
   return (
     <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-6 text-[13px] leading-5 sm:px-8 sm:pb-14">
-      <TopBar theme={theme} onTheme={onTheme} />
+      <TopBar />
       <main className="flex flex-1 flex-col items-center pb-[8vh]">
         {/* Takes as much room as the list's box under the field, past that box's first row: the title
             sits where it would over a list of one row, and a longer list fills its box downward
@@ -516,7 +498,7 @@ export function App() {
   );
 
   if (entries.length === 0) {
-    return <Landing onAdd={handleAdd} theme={theme} onTheme={pickTheme} />;
+    return <Landing onAdd={handleAdd} />;
   }
 
   const legendItems = entries
@@ -548,11 +530,12 @@ export function App() {
   ];
 
   // Two columns, the sidebar and the chart, which takes the rest of the width up to its frame's cap
-  // (index.css). The whole block sits in the middle of the window. A phone stacks them.
+  // (index.css). The whole block sits in the middle of the window, with the chart column reserving
+  // the cap's full height so changing aspect ratios never shifts the sidebar. A phone stacks them.
   return (
     <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
-      <TopBar theme={theme} onTheme={pickTheme} className="max-lg:hidden" />
+      <TopBar className="max-lg:hidden" />
       <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
         <aside>
           <header className="flex h-10 items-center justify-between lg:h-5">
@@ -566,7 +549,6 @@ export function App() {
               </a>
             </h1>
             <div className="flex items-center gap-1 lg:hidden">
-              <ThemeToggle theme={theme} onChange={pickTheme} />
               <Account compact />
             </div>
           </header>
@@ -592,7 +574,7 @@ export function App() {
             the names under it. */}
         <main
           className={cx(
-            "chart-area mt-4 transition-opacity lg:mt-0",
+            "chart-area mt-4 transition-opacity lg:mt-0 lg:min-h-[calc(var(--frame-cap)+40px)]",
             charted && loading && "opacity-70",
           )}
         >

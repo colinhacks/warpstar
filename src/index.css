@@ -130,6 +130,7 @@
     background: linear-gradient(var(--sky-top), var(--sky-mid) 62%, var(--sky-bottom)) top / 100%
       100lvh no-repeat var(--sky-bottom);
     color: var(--ink);
+    scrollbar-gutter: stable;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -152,6 +153,7 @@
      the chart which. */
   .chart-area {
     container: chart / inline-size;
+    --frame-cap: clamp(320px, 100svh - 180px, 640px);
   }
 
   .chart-frame > * {
@@ -163,7 +165,7 @@
   @container chart (min-width: 560px) {
     .chart-frame > * {
       --framed: 1;
-      width: min(100%, clamp(320px, 100svh - 180px, 640px) * var(--aspect));
+      width: min(100%, var(--frame-cap) * var(--aspect));
       height: auto;
       aspect-ratio: var(--aspect);
       margin-inline: auto;
