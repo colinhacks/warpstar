@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { ChartOptions } from "../lib/chart";
 import { DARK } from "../lib/palette";
-import { ShareCard } from "./ShareCard";
+import { cardLayout, ShareCard } from "./ShareCard";
 
 const fonts = {
   chart: (t: string, s: number) => t.length * s * 0.6,
@@ -51,4 +51,14 @@ it("gives two images on one page ids of their own, so neither draws with the oth
   for (const [, ref] of html.matchAll(/url\(#([^)]+)\)/g)) {
     expect(ids).toContain(ref);
   }
+});
+
+it("lists the names beside the chart by their stars where the lines end, and under it as given", () => {
+  const order = (place: "right" | "bottom") =>
+    cardLayout(chart, fonts.chart, 1200, 675, place)
+      .keys.toSorted((a, b) => a.y - b.y || a.x - b.x)
+      .map((k) => k.id);
+  // b/two ends on 1,500 stars, a/one on 1,200.
+  expect(order("right")).toEqual(["b/two", "a/one"]);
+  expect(order("bottom")).toEqual(["a/one", "b/two"]);
 });

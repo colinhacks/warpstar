@@ -154,8 +154,8 @@ const SIDE_GAP = 20;
  * Where everything in the image goes, in its own units (`width` by `height`, drawn at `pxWidth /
  * width`): the watermark row at the top, the chart placed at `origin` with what `look` adds to it,
  * and each repo's key with its full name, in a legend under it (centered, in even rows when one
- * won't hold it) or beside it. With the names at the lines' ends there are no keys. The page frames
- * its chart in this same layout, so it shows what downloads.
+ * won't hold it) or beside it, ranked by where the lines end. With the names at the lines' ends
+ * there are no keys. The page frames its chart in this same layout, so it shows what downloads.
  */
 export const cardLayout = (
   chart: ChartOptions,
@@ -212,10 +212,23 @@ export const cardLayout = (
       y: plotMiddle + (i - (items.length - 1) / 2) * LEGEND_LINE,
     };
   };
+  // Beside the chart, the names run in the order the lines end at its right edge, the most stars first.
+  const rank = new Map(
+    layout.paths
+      .filter((p) => p.tip)
+      .sort((a, b) => a.tip!.y - b.tip!.y)
+      .map((p, i) => [p.id, i]),
+  );
+  const listed =
+    place === "right"
+      ? [...items].sort(
+          (a, b) => (rank.get(a.id) ?? items.length) - (rank.get(b.id) ?? items.length),
+        )
+      : items;
   const keys =
     place === "ends"
       ? []
-      : items.map((item, i) => ({
+      : listed.map((item, i) => ({
           id: item.id,
           label: item.label,
           color: item.color,
