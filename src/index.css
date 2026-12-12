@@ -9,7 +9,7 @@
   font-display: swap;
 }
 
-/* The name's typeface, cut to the letters of "Warpstar" at weight 600. */
+/* The name's typeface, cut to the letters of "warpstar.dev" at weight 600. */
 @font-face {
   font-family: "Geist";
   src: url("/fonts/geist-wordmark.woff2") format("woff2");

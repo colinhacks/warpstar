@@ -19,7 +19,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
           href="/"
           className="text-ink-2 underline decoration-ink-4 underline-offset-3 hover:text-ink"
         >
-          Back to Warpstar
+          Back to warpstar.dev
         </a>
       </div>
     );

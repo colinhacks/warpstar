@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubError, type RepoData } from "../src/lib/github";
-import { DUSK, MIDNIGHT } from "../src/lib/palette";
+import { DUSK, SUNNY } from "../src/lib/palette";
 import { parseView } from "../src/lib/view";
 import { loadRepo } from "./_load";
 import { GET, viewChart } from "./og";
@@ -92,8 +92,8 @@ describe("viewChart", () => {
     );
     const chart = viewChart(view, [null, REPOS["colinhacks/zod"]!, REPOS["vercel/swr"]!]);
     expect(chart?.series.map((s) => [s.label, s.color])).toEqual([
-      ["colinhacks/zod", MIDNIGHT.series[1]],
-      ["vercel/swr", MIDNIGHT.series[2]],
+      ["colinhacks/zod", SUNNY.series[1]],
+      ["vercel/swr", SUNNY.series[2]],
     ]);
     const night = viewChart({ ...view, theme: "dusk" }, [null, REPOS["colinhacks/zod"]!, null]);
     expect(night?.series.map((s) => s.color)).toEqual([DUSK.series[1]]);

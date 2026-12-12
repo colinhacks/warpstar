@@ -17,7 +17,7 @@ import {
 import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
 import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
-import { chartInk, MIDNIGHT, PALETTES, skyColor, type ChartInk } from "../lib/palette.js";
+import { chartInk, PALETTES, SKY_MID, skyColor, SUNNY, type ChartInk } from "../lib/palette.js";
 import { defaultLook, defaultView, type Aspect, type Look, type View } from "../lib/view.js";
 import { ChartDrawing, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
@@ -44,7 +44,7 @@ export interface CardFonts {
   wordmark: Measure;
 }
 
-const frame = (...children: ReactNode[]) =>
+const frame = (id: string, ...children: ReactNode[]) =>
   h(
     "svg",
     {
@@ -54,14 +54,25 @@ const frame = (...children: ReactNode[]) =>
       viewBox: `0 0 ${W} ${H}`,
       style: { fontFamily: CHART_FONT },
     },
-    h("rect", { width: W, height: H, style: { fill: MIDNIGHT.page } }),
+    h(
+      "defs",
+      null,
+      h(
+        "linearGradient",
+        { id: `${id}-sky`, x1: 0, y1: 0, x2: 0, y2: 1 },
+        h("stop", { offset: 0, stopColor: SUNNY.sky!.top }),
+        h("stop", { offset: SKY_MID, stopColor: SUNNY.sky!.mid }),
+        h("stop", { offset: 1, stopColor: SUNNY.sky!.bottom }),
+      ),
+    ),
+    h("rect", { width: W, height: H, fill: `url(#${id}-sky)` }),
     ...children,
   );
 
-const NAME = "Warpstar";
+const NAME = "warpstar.dev";
 
 /** The landing page's title, for a link with no repos or none that loaded. */
-const genericCard = (fonts: CardFonts) => {
+const genericCard = (fonts: CardFonts, id: string) => {
   // The landing page's 48px mark over its 44px name, 14px above the capitals, and its 15px tagline
   // 12px under, scaled up.
   const size = 72;
@@ -75,6 +86,7 @@ const genericCard = (fonts: CardFonts) => {
   const top = (H - (logo + gap + size + taglineGap + taglineSize)) / 2;
   const nameY = top + logo + gap + size / 2;
   return frame(
+    id,
     h(LogoMark, { x: (W - logo) / 2, y: top, width: logo, height: logo }),
     h(
       "text",
@@ -88,7 +100,7 @@ const genericCard = (fonts: CardFonts) => {
         fontWeight: WORDMARK_WEIGHT,
         fontSize: size,
         letterSpacing: track * size,
-        style: { fill: MIDNIGHT.ink },
+        style: { fill: SUNNY.ink },
       },
       NAME,
     ),
@@ -101,7 +113,7 @@ const genericCard = (fonts: CardFonts) => {
         textAnchor: "middle",
         fontFamily: SANS,
         fontSize: taglineSize,
-        style: { fill: MIDNIGHT.ink3 },
+        style: { fill: SUNNY.ink3 },
       },
       "Track and compare GitHub stars over time",
     ),
@@ -144,6 +156,8 @@ const WATERMARK_URL = "warpstar.dev";
 /** `LogoMark`'s pink tile runs from 3 to 61 in its 64-unit viewBox. */
 const LOGO_INSET = 3 / 64;
 const LOGO_TILE = 58 / 64;
+/** Rotated y-axis title along the card's left edge, inset to match `CHART_PAD.left`. */
+const Y_TITLE = { text: "GitHub stars", pad: 18, x: 29, fontSize: 10.5 };
 
 /** Where the image names each repo: a legend under the chart or beside it, or at the lines' ends. */
 export type LegendPlace = View["legend"];
@@ -168,7 +182,9 @@ export const cardLayout = (
   const scale = chartScale(pxWidth, pxHeight);
   const w = pxWidth / scale;
   const height = pxHeight / scale;
-  const room = w - CHART_PAD.left - CHART_PAD.right;
+  const chartLeft = CHART_PAD.left + Y_TITLE.pad;
+  const legendRoom = w - CHART_PAD.left - CHART_PAD.right;
+  const room = w - chartLeft - CHART_PAD.right;
   const tile = WATERMARK.logo * LOGO_TILE;
   // The plot's top gridline (`y = 0`) sits `originY + layout.margin.top` (`originY + 16`) down.
   const originY = WATERMARK.top + tile + WATERMARK.below - 16;
@@ -180,7 +196,7 @@ export const cardLayout = (
     place === "bottom"
       ? legendGrid(
           items.map((item) => item.w),
-          room,
+          legendRoom,
           ITEM_GAP,
         )
       : null;
@@ -195,7 +211,7 @@ export const cardLayout = (
     endNames: place === "ends",
   });
   const top = height - CHART_PAD.bottom - legend + 8;
-  const plotLeft = CHART_PAD.left + layout.margin.left;
+  const plotLeft = chartLeft + layout.margin.left;
   const plotRight = plotLeft + layout.innerW;
   const plotMiddle = originY + layout.margin.top + layout.innerH / 2;
   // Each key's left edge and middle: in the grid under the chart, centered, or one per row beside it.
@@ -264,11 +280,12 @@ export const cardLayout = (
   return {
     width: w,
     height,
-    origin: { x: CHART_PAD.left, y: originY },
+    origin: { x: chartLeft, y: originY },
     layout,
     decor,
     keys,
     watermark,
+    yTitle: { x: Y_TITLE.x, y: plotMiddle, fontSize: Y_TITLE.fontSize },
   };
 };
 
@@ -296,7 +313,7 @@ export function CardDrawing({
   xTicks?: ChartLayout["xTicks"];
   children?: ReactNode;
 }) {
-  const { width: w, height, decor, watermark } = card;
+  const { width: w, height, decor, watermark, yTitle } = card;
   // A theme's sky is the whole image, so a key at `y` sits `y / height` of the way down it.
   const groundAt = (y: number) => (colors.sky ? skyColor(colors.sky, y / height) : colors.ground);
   // Each key is a short trail ending in its star, as the lines end.
@@ -350,6 +367,19 @@ export function CardDrawing({
       "g",
       { transform: `translate(${card.origin.x},${card.origin.y})` },
       h(ChartDrawing, { id, layout: card.layout, decor, colors, xTicks }, children),
+    ),
+    h(
+      "text",
+      {
+        x: yTitle.x,
+        y: yTitle.y,
+        dy: NAME_DY,
+        textAnchor: "middle",
+        fontSize: yTitle.fontSize,
+        fill: colors.ink3,
+        transform: `rotate(-90,${yTitle.x},${yTitle.y})`,
+      },
+      Y_TITLE.text,
     ),
     h(LogoMark, {
       x: watermark.logoX,
@@ -418,5 +448,5 @@ export function ShareCard({
   const id = useId();
   return chart && chart.series.length > 0
     ? chartCard(chart, fonts, pxWidth, pxHeight, legend, look, id)
-    : genericCard(fonts);
+    : genericCard(fonts, id);
 }

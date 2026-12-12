@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -168,13 +169,13 @@ export function AddRepo({
           spellCheck={false}
           enterKeyHint="go"
           className={cx(
-            "block w-full bg-fill outline-none placeholder:text-ink-3 disabled:opacity-60",
+            "block w-full bg-page/90 outline-none placeholder:text-ink-3 disabled:opacity-60 dark:bg-fill",
             large
               ? "h-[52px] rounded-xl px-[18px] text-[17px]"
               : "h-[33px] rounded-md px-2.5 pb-px max-lg:h-10 max-lg:rounded-lg pointer-coarse:text-base",
             error
               ? "shadow-[inset_0_0_0_1px_var(--danger)]"
-              : "focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
+              : "shadow-[0_1px_2px_rgb(24_24_27/0.05),inset_0_0_0_1px_rgb(24_24_27/0.14)] focus:shadow-[0_1px_2px_rgb(24_24_27/0.05),inset_0_0_0_1px_var(--ink-3)] dark:shadow-none dark:focus:shadow-[inset_0_0_0_1px_var(--ink-4)]",
           )}
         />
         {/* The panel is the field's fill made opaque, and each row's avatar starts where the field's
@@ -191,7 +192,7 @@ export function AddRepo({
           onMouseDown={(event) => event.preventDefault()}
           onMouseLeave={() => setHighlight(-1)}
           className={cx(
-            "absolute inset-x-0 top-full z-10 bg-page bg-[linear-gradient(var(--fill),var(--fill))]",
+            "absolute inset-x-0 top-full z-10 bg-page shadow-[0_6px_18px_rgb(24_24_27/0.08),0_0_0_0.5px_rgb(24_24_27/0.12)] dark:bg-[linear-gradient(var(--fill),var(--fill))] dark:shadow-none",
             large ? "mt-2 rounded-xl p-1.5 text-[15px]" : "mt-1 rounded-md p-1",
           )}
         >
@@ -595,35 +596,35 @@ function AccountMenu({
   );
 }
 
-/** Variadic's mark as [column, row, fill] cells of a 7x7 grid, as variadic.sh and Pullfrog draw it. */
-const VARIADIC_MARK: Array<[number, number, string]> = [
-  [0, 0, "#65adff"],
-  [1, 0, "#c88ef1"],
-  [5, 0, "#00c89c"],
-  [6, 0, "#00bdf1"],
-  [0, 1, "#65adff"],
-  [1, 1, "#c88ef1"],
-  [5, 1, "#00c89c"],
-  [6, 1, "#00bdf1"],
-  [0, 2, "#65adff"],
-  [1, 2, "#c88ef1"],
-  [5, 2, "#00c89c"],
-  [6, 2, "#00bdf1"],
-  [0, 3, "#65adff"],
-  [1, 3, "#c88ef1"],
-  [4, 3, "#a8b532"],
-  [5, 3, "#00c89c"],
-  [0, 4, "#65adff"],
-  [1, 4, "#c88ef1"],
-  [3, 4, "#ee9138"],
-  [4, 4, "#a8b532"],
-  [0, 5, "#65adff"],
-  [1, 5, "#c88ef1"],
-  [2, 5, "#f77f9e"],
-  [3, 5, "#ee9138"],
-  [0, 6, "#65adff"],
-  [1, 6, "#c88ef1"],
-  [2, 6, "#f77f9e"],
+/** Variadic's mark as [column, row, light fill, dark fill] cells of a 7x7 grid. */
+const VARIADIC_MARK: Array<[number, number, string, string]> = [
+  [0, 0, "#257ae6", "#65adff"],
+  [1, 0, "#9b4dd6", "#c88ef1"],
+  [5, 0, "#009975", "#00c89c"],
+  [6, 0, "#008fc4", "#00bdf1"],
+  [0, 1, "#257ae6", "#65adff"],
+  [1, 1, "#9b4dd6", "#c88ef1"],
+  [5, 1, "#009975", "#00c89c"],
+  [6, 1, "#008fc4", "#00bdf1"],
+  [0, 2, "#257ae6", "#65adff"],
+  [1, 2, "#9b4dd6", "#c88ef1"],
+  [5, 2, "#009975", "#00c89c"],
+  [6, 2, "#008fc4", "#00bdf1"],
+  [0, 3, "#257ae6", "#65adff"],
+  [1, 3, "#9b4dd6", "#c88ef1"],
+  [4, 3, "#7d8a14", "#a8b532"],
+  [5, 3, "#009975", "#00c89c"],
+  [0, 4, "#257ae6", "#65adff"],
+  [1, 4, "#9b4dd6", "#c88ef1"],
+  [3, 4, "#d46b0e", "#ee9138"],
+  [4, 4, "#7d8a14", "#a8b532"],
+  [0, 5, "#257ae6", "#65adff"],
+  [1, 5, "#9b4dd6", "#c88ef1"],
+  [2, 5, "#dc3d6c", "#f77f9e"],
+  [3, 5, "#d46b0e", "#ee9138"],
+  [0, 6, "#257ae6", "#65adff"],
+  [1, 6, "#9b4dd6", "#c88ef1"],
+  [2, 6, "#dc3d6c", "#f77f9e"],
 ];
 
 /** "A Variadic project", linking to variadic.sh, as Pullfrog's footer says it. */
@@ -634,7 +635,7 @@ export function VariadicCredit({ className }: { className?: string }) {
       target="_blank"
       rel="noopener noreferrer"
       className={cx(
-        "inline-flex items-center gap-1.5 text-xs leading-[17px] text-ink-3 hover:text-ink",
+        "inline-flex items-center gap-1.5 text-xs leading-[17px] text-ink-2 hover:text-ink dark:text-ink-3",
         className,
       )}
     >
@@ -642,9 +643,9 @@ export function VariadicCredit({ className }: { className?: string }) {
       <svg
         viewBox="90 90 332 332"
         aria-hidden="true"
-        className="size-3 shrink-0 -translate-y-[0.75px]"
+        className="size-3.5 shrink-0 -translate-y-[0.75px]"
       >
-        {VARIADIC_MARK.map(([column, row, fill]) => (
+        {VARIADIC_MARK.map(([column, row, light, dark]) => (
           <rect
             key={`${column}-${row}`}
             x={93.95 + column * 47.14}
@@ -652,7 +653,8 @@ export function VariadicCredit({ className }: { className?: string }) {
             width="41.25"
             height="41.25"
             rx="8.66"
-            fill={fill}
+            className="fill-(--v-light) dark:fill-(--v-dark)"
+            style={{ "--v-light": light, "--v-dark": dark } as CSSProperties}
           />
         ))}
       </svg>

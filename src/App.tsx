@@ -42,11 +42,11 @@ const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
 
-/** Where the repos' names go, as the settings offer it. */
+/** Where the repos' names go, as the settings offer it, default first. */
 const LEGENDS: Array<[LegendPlace, string]> = [
+  ["ends", "On lines"],
   ["bottom", "Below"],
   ["right", "Beside"],
-  ["ends", "On lines"],
 ];
 
 /** A signed-in visitor's pinned and most-starred repos: null while they load, [] when signed out. */
@@ -171,7 +171,7 @@ function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
         <h1 className="flex flex-col items-center">
           <LogoMark className="size-12 shrink-0" />
           <span className="mt-[7.6px] -translate-x-[0.6px] font-wordmark text-[44px] leading-none font-semibold tracking-[-0.03em]">
-            Warpstar
+            warpstar.dev
           </span>
           <span className="mt-3 text-[15px] text-ink-3">
             Track and compare GitHub stars over time
@@ -490,8 +490,8 @@ export function App() {
       label="Stardust"
       value={view.stardust ? "on" : "off"}
       options={[
-        ["off", "Off"],
         ["on", "On"],
+        ["off", "Off"],
       ]}
       onChange={(value) => setView((v) => ({ ...v, stardust: value === "on" }))}
     />
@@ -554,8 +554,8 @@ export function App() {
                 href="/"
                 className="inline-flex items-center gap-1.5 font-wordmark text-base leading-5 font-semibold tracking-[-0.015em]"
               >
-                <LogoMark className="size-5 shrink-0 -translate-y-[0.7px]" />
-                Warpstar
+                <LogoMark className="size-5 shrink-0 translate-y-[0.7px]" />
+                warpstar.dev
               </a>
             </h1>
             <div className="flex items-center gap-1 lg:hidden">

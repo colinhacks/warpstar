@@ -55,7 +55,7 @@ describe("GET /api/page", () => {
     ]);
     // The rest of the page is the build's.
     expect(html).toContain('src="/assets/index-abc123.js"');
-    expect(html).toContain("<title>Warpstar · GitHub star history</title>");
+    expect(html).toContain("<title>warpstar.dev · GitHub star history</title>");
   });
 
   it("puts the deployment's commit in the image's URL, so crawlers fetch a redesigned card", async () => {

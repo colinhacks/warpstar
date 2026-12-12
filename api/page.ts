@@ -25,7 +25,7 @@ export const shareTags = (view: View, origin: string) => {
   const tags: Array<[string, string, string]> = [
     ["name", "description", `Daily star history of ${list}.`],
     ["property", "og:type", "website"],
-    ["property", "og:site_name", "Warpstar"],
+    ["property", "og:site_name", "warpstar.dev"],
     ["property", "og:title", title],
     ["property", "og:description", `Daily star history of ${list}.`],
     ["property", "og:url", `${origin}/${query}`],
@@ -54,7 +54,9 @@ export const injectTags = (html: string, view: View, origin: string) =>
 let template: string | null = null;
 
 export const isAppPage = (html: string) =>
-  html.includes("</head>") && html.includes('<div id="root">') && html.includes("<title>Warpstar");
+  html.includes("</head>") &&
+  html.includes('<div id="root">') &&
+  html.includes("<title>warpstar.dev");
 
 /** Passes a protected preview's checks: the visitor's sign-in cookie, or an automation bypass. */
 const FORWARDED = ["cookie", "x-vercel-protection-bypass"];
@@ -98,7 +100,7 @@ export async function GET(request: Request) {
     // Without the page, crawlers still get the tags, and a browser goes on to the static page.
     const target = JSON.stringify(`/index.html${formatView(view)}`).replaceAll("<", "\\u003c");
     return new Response(
-      `<!doctype html><html><head><meta charset="utf-8" /><title>Warpstar</title>\n    ${shareTags(view, url.origin)}\n  </head><body><script>location.replace(${target})</script></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8" /><title>warpstar.dev</title>\n    ${shareTags(view, url.origin)}\n  </head><body><script>location.replace(${target})</script></body></html>`,
       { headers: { ...headers, "Cache-Control": "no-store" } },
     );
   }

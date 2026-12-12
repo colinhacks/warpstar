@@ -1,10 +1,10 @@
 import { PALETTES, THEMES, type Theme } from "./palette.js";
 
 // The page's theme: the one its link names, else the visitor's pick kept in this browser, else
-// Midnight. A pick, the visitor's own or the link's, travels in the page's link (src/lib/view.ts).
+// Sunny. A pick, the visitor's own or the link's, travels in the page's link (src/lib/view.ts).
 // index.html sets the theme the same way before the first paint, so the page never flashes another one.
 
-export const DEFAULT_THEME: Theme = "midnight";
+export const DEFAULT_THEME: Theme = "sunny";
 
 const KEY = "warpstar:theme";
 /** What the browser's own chrome takes: the top of the theme's sky. */
