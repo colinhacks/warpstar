@@ -540,13 +540,13 @@ export function App() {
   ];
 
   // Two columns, the sidebar and the chart, which takes the rest of the width up to its frame's cap
-  // (index.css). The whole block sits in the middle of the window, with the chart column reserving
-  // the cap's full height so changing aspect ratios never shifts the sidebar. A phone stacks them.
+  // (index.css). Both sit vertically centered in the window, with the chart column reserving the
+  // cap's full height so changing aspect ratios never shifts the sidebar. A phone stacks them.
   return (
-    <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
+    <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:py-16">
       {/* A phone has its own sign-in in the sidebar's header. */}
       <TopBar className="max-lg:hidden" />
-      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
+      <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:content-center lg:items-center lg:gap-x-12 lg:px-8 lg:py-0">
         <aside>
           <header className="flex h-10 items-center justify-between lg:h-5">
             <h1 className="flex items-center">
@@ -589,7 +589,7 @@ export function App() {
             the names under it. */}
         <main
           className={cx(
-            "chart-area mt-4 transition-opacity lg:mt-0 lg:min-h-[calc(var(--frame-cap)+40px)]",
+            "chart-area mt-4 transition-opacity lg:mt-0 lg:flex lg:min-h-[calc(var(--frame-cap)+40px)] lg:flex-col lg:justify-center",
             charted && loading && "opacity-70",
           )}
         >

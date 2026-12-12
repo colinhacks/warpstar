@@ -270,16 +270,15 @@ export function ChartDrawing({
         },
         rules.map((t) => h("path", { key: t.value, d: `M0,${yOf(t.value)}H${innerW}` })),
       ),
-      // A sky has no ground line, only the ticks.
+      // The x axis and its ticks.
       h(
         "g",
         {
           fill: "none",
           strokeWidth: 0.8,
-          stroke: colors.sky ? colors.ink2 : colors.axis,
-          strokeOpacity: colors.sky ? 0.45 : 1,
+          stroke: colors.axis,
         },
-        !colors.sky && h("path", { d: `M0,${innerH}H${innerW}` }),
+        h("path", { d: `M0,${innerH}H${innerW}` }),
         h("path", { d: xTicks.map((t) => `M${x(t.x)},${innerH + 1}v4`).join("") }),
       ),
       layout.yTicks.map((t) =>
