@@ -355,13 +355,17 @@ export type ChartLayout = ReturnType<typeof layoutChart>;
 
 /**
  * The x range a view shows: every day of every history (by date) or from the first star to the oldest
- * repo's last day (by age), narrowed to a zoomed range that overlaps it.
+ * repo's last day (by age), narrowed to a zoomed range that overlaps it. Null when there are no
+ * histories yet, so callers never format or lay out an empty `[Infinity, -Infinity]` domain.
  */
 export const viewDomain = (
   histories: StarHistory[],
   align: ChartOptions["align"],
   range: { from: number; to: number } | null,
-): [number, number] => {
+): [number, number] | null => {
+  if (histories.length === 0) {
+    return null;
+  }
   const last = (h: StarHistory) => h.start + h.daily.length - 1;
   const extent: [number, number] =
     align === "age"

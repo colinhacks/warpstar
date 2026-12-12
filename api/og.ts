@@ -48,14 +48,18 @@ export const viewChart = (view: View, repos: Array<RepoData | null>): ChartOptio
   if (series.length === 0) {
     return null;
   }
+  const domain = viewDomain(
+    series.map((s) => s.history),
+    view.align,
+    view.range,
+  );
+  if (!domain) {
+    return null;
+  }
   return {
     series,
     align: view.align,
-    domain: viewDomain(
-      series.map((s) => s.history),
-      view.align,
-      view.range,
-    ),
+    domain,
     zoomed: view.range !== null,
   };
 };

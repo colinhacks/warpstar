@@ -60,6 +60,9 @@ const monthYear = new Intl.DateTimeFormat("en-US", {
  * on a timeline counted from each first star.
  */
 export const formatRange = (range: { from: number; to: number }, align: "date" | "age") => {
+  if (!Number.isFinite(range.from) || !Number.isFinite(range.to)) {
+    return "";
+  }
   if (align === "age") {
     return `Days ${formatFull(range.from)}–${formatFull(range.to)}`;
   }

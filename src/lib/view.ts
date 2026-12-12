@@ -104,7 +104,7 @@ export const formatView = (view: View) => {
   if (view.align === "age") {
     parts.push("align=age");
   }
-  if (view.range) {
+  if (view.repos.length > 0 && view.range) {
     const format = view.align === "date" ? isoDay : String;
     parts.push(`range=${format(view.range.from)}..${format(view.range.to)}`);
   }

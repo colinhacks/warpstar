@@ -403,9 +403,22 @@ export function App() {
     [],
   );
   const onReset = useCallback(() => setView((v) => ({ ...v, range: null })), []);
+  const handleRemove = useCallback(
+    (key: string) => {
+      remove(key);
+      if (entries.length <= 1) {
+        onReset();
+      }
+    },
+    [remove, entries.length, onReset],
+  );
+  const handleClear = useCallback(() => {
+    clear();
+    onReset();
+  }, [clear, onReset]);
 
   const loading = entries.some((e) => e.status === "loading");
-  const charted = ready.length > 0;
+  const charted = domain !== null;
   const data: RepoData[] = ready.map((e) => e.data);
   const zoomed = view.range !== null;
 
@@ -413,25 +426,29 @@ export function App() {
     navigator.clipboard.writeText(window.location.href).then(flashCopied, () => {});
 
   // The image is drawn as the page draws its chart.
-  const imageChart: ChartOptions = {
-    series: ready.map((e) => ({
-      id: e.key,
-      label: e.data.meta.fullName,
-      color: colorIn(palette, e.slot),
-      history: e.data.history,
-    })),
-    align: view.align,
-    domain,
-    zoomed,
-  };
-  const saveImage = () =>
-    downloadImage(
+  const saveImage = () => {
+    if (!domain) {
+      return;
+    }
+    const imageChart: ChartOptions = {
+      series: ready.map((e) => ({
+        id: e.key,
+        label: e.data.meta.fullName,
+        color: colorIn(palette, e.slot),
+        history: e.data.history,
+      })),
+      align: view.align,
+      domain,
+      zoomed,
+    };
+    void downloadImage(
       imageChart,
       `${fileStem(data)}.png`,
       IMAGE_SIZES[view.aspect],
       view.legend,
       look,
     ).catch(flashImageFailed);
+  };
 
   const timelineOptions = (
     <Options
@@ -551,7 +568,12 @@ export function App() {
           </div>
 
           <div className="mt-3 lg:mt-4">
-            <RepoList entries={entries} onRemove={remove} onRetry={retry} onClear={clear} />
+            <RepoList
+              entries={entries}
+              onRemove={handleRemove}
+              onRetry={retry}
+              onClear={handleClear}
+            />
           </div>
 
           {charted && settings("mt-7 border-t border-fill-2 pt-5 max-lg:hidden")}
@@ -580,7 +602,7 @@ export function App() {
             }
           >
             <div>
-              {charted ? (
+              {domain ? (
                 <StarChart
                   series={series}
                   align={view.align}
@@ -606,7 +628,11 @@ export function App() {
               <ChartLegend items={legendItems} ground={ground} className="chart-phone-only mt-2" />
             )}
             <ZoomHint
-              range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}
+              range={
+                domain && zoomed
+                  ? formatRange({ from: domain[0], to: domain[1] }, view.align)
+                  : null
+              }
               onReset={onReset}
             />
             {settings("mt-3 grid gap-2 lg:hidden")}

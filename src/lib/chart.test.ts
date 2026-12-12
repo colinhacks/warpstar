@@ -8,6 +8,7 @@ import {
   layoutChart,
   prepareSeries,
   labelLeft,
+  viewDomain,
   type ChartOptions,
 } from "./chart";
 import { DAY_MS } from "./github";
@@ -110,5 +111,13 @@ describe("chartSize", () => {
     expect(css).toContain(`@container chart (min-width: ${framedFrom}px)`);
     expect(chartSize(390).height).toBe(390);
     expect(chartSize(200).height).toBe(min);
+  });
+});
+
+describe("viewDomain", () => {
+  it("returns null when there are no histories yet, even with a zoomed range", () => {
+    expect(viewDomain([], "date", null)).toBeNull();
+    expect(viewDomain([], "date", { from: 20000, to: 20100 })).toBeNull();
+    expect(viewDomain([], "age", { from: 0, to: 365 })).toBeNull();
   });
 });

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { defaultView, formatView, parseView } from "./view";
 
 describe("view URLs", () => {
-  it("leaves the defaults out", () => {
+  it("leaves the defaults out, and drops a zoom range when there are no repos", () => {
     expect(formatView(defaultView)).toBe("");
+    expect(formatView({ ...defaultView, range: { from: 20454, to: 20600 } })).toBe("");
     expect(formatView({ ...defaultView, repos: ["colinhacks/zod", "vercel/next.js"] })).toBe(
       "?repos=colinhacks/zod,vercel/next.js",
     );

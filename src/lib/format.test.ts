@@ -63,3 +63,10 @@ describe("formatCompact", () => {
     expect(formatCompact(1_250_000)).toBe("1.3m");
   });
 });
+
+describe("formatRange", () => {
+  it("never throws on non-finite bounds", () => {
+    expect(formatRange({ from: Infinity, to: -Infinity }, "date")).toBe("");
+    expect(formatRange({ from: Number.NaN, to: 20000 }, "age")).toBe("");
+  });
+});
