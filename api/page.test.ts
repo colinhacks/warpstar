@@ -43,7 +43,8 @@ describe("GET /api/page", () => {
     );
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("vercel-cdn-cache-control")).toBe("max-age=86400");
-    const query = "?repos=colinhacks/zod,vercel/swr&align=age&range=10..400&sky=night";
+    // An old link's night sky is Dusk's.
+    const query = "?repos=colinhacks/zod,vercel/swr&align=age&range=10..400&theme=dusk";
     expect(content(html, "og:image")).toEqual([`https://warpstar.dev/api/og${query}`]);
     expect(content(html, "twitter:image")).toEqual([`https://warpstar.dev/api/og${query}`]);
     expect(content(html, "twitter:card")).toEqual(["summary_large_image"]);

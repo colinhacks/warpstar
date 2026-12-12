@@ -27,11 +27,11 @@ const chart: ChartOptions = {
 const prepared = prepareSeries(chart.series, chart.align);
 const layout = layoutChart(chart, prepared, { width: 600, height: 340, size: LARGE, measure });
 const decor = (look: Partial<Look>) =>
-  chartDecor(layout, prepared, { stardust: true, sky: "page", ...look });
+  chartDecor(layout, prepared, { stardust: true, theme: "midnight", ...look });
 
 describe("chartDecor", () => {
   it("draws the same decor every time, so the page and its images agree", () => {
-    const look = { sky: "night" } as const;
+    const look = { theme: "dusk" } as const;
     expect(decor(look)).toEqual(decor(look));
     expect(decor(look).motes.length).toBeGreaterThan(0);
     expect(decor(look).skyStars.length).toBeGreaterThan(0);
@@ -42,5 +42,15 @@ describe("chartDecor", () => {
     expect(plain.motes).toEqual([]);
     expect(plain.panel).toBeNull();
     expect(plain.skyStars).toEqual([]);
+  });
+
+  it("draws an image on its theme's sky, and puts the night's stars in Dusk's", () => {
+    const backdrop = { x: 40, y: 30, width: 700, height: 420 };
+    const on = (theme: Look["theme"]) =>
+      chartDecor(layout, prepared, { stardust: false, theme }, { backdrop });
+    expect(on("midnight").panel).toBeNull();
+    expect(on("sunny").panel).toEqual({ x: -40, y: -30, w: 700, h: 420 });
+    expect(on("sunny").skyStars).toEqual([]);
+    expect(on("dusk").skyStars.length).toBeGreaterThan(0);
   });
 });

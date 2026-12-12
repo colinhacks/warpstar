@@ -70,6 +70,23 @@ export function SunIcon({ className }: { className?: string }) {
   );
 }
 
+/** The sun half set on the horizon, drawn with Octicons' 1.5 pen to sit between their sun and moon. */
+export function DuskIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+    >
+      <path d="M4.75 9.75a3.25 3.25 0 0 1 6.5 0M1.75 9.75h12.5M4.75 12.75h6.5M8 3.5V5M3.58 5.33l1.06 1.06M12.42 5.33l-1.06 1.06" />
+    </svg>
+  );
+}
+
 /** GitHub's moon (Octicons `moon-16`). */
 export function MoonIcon({ className }: { className?: string }) {
   return (

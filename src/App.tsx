@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import {
   RepoList,
   Setting,
   TextAction,
+  THEME_NAMES,
   ThemeToggle,
   VariadicCredit,
 } from "./components/Sidebar";
@@ -27,8 +29,14 @@ import { downloadCsv, downloadImage, fileStem } from "./lib/export";
 import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain, type ChartOptions } from "./lib/chart";
-import { chartInk, PALETTES, seriesColor as colorIn } from "./lib/palette";
-import { getTheme, setTheme, subscribeTheme } from "./lib/theme";
+import { chartInk, PALETTES, seriesColor as colorIn, THEMES, type Theme } from "./lib/palette";
+import {
+  applyTheme,
+  storedTheme,
+  storeTheme,
+  subscribeSystemTheme,
+  systemTheme,
+} from "./lib/theme";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { ASPECTS, formatView, MAX_REPOS, parseView, type Look, type View } from "./lib/view";
 import { useRepos, type RepoEntry } from "./state/useRepos";
@@ -72,12 +80,20 @@ const useYourRepos = () => {
 };
 
 /** The theme switch and sign-in, in the page's top right corner, on the landing page and beside the chart. */
-function TopBar({ className }: { className?: string }) {
+function TopBar({
+  theme,
+  onTheme,
+  className,
+}: {
+  theme: Theme;
+  onTheme: (theme: Theme) => void;
+  className?: string;
+}) {
   return (
     <header
       className={cx("absolute top-0 right-4 flex h-16 items-center gap-2 sm:right-8", className)}
     >
-      <ThemeToggle />
+      <ThemeToggle theme={theme} onChange={onTheme} />
       <Account />
     </header>
   );
@@ -153,13 +169,21 @@ const CHIP_ROW =
   "flex flex-wrap justify-center gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] max-sm:*:shrink-0 max-sm:[&>:first-child]:ml-auto max-sm:[&>:last-child]:mr-auto";
 
 /** The page before anything is on the chart: one big field in the middle, like a search page. */
-function Landing({ onAdd }: { onAdd: (names: string[]) => string | null }) {
+function Landing({
+  onAdd,
+  theme,
+  onTheme,
+}: {
+  onAdd: (names: string[]) => string | null;
+  theme: Theme;
+  onTheme: (theme: Theme) => void;
+}) {
   const yours = useYourRepos();
   const repos = yours === null ? null : yours.length > 0 ? yours : EXAMPLES;
   const add = (names: string[]) => void onAdd(names);
   return (
     <div className="relative flex min-h-dvh flex-col px-4 pt-16 pb-6 text-[13px] leading-5 sm:px-8 sm:pb-14">
-      <TopBar />
+      <TopBar theme={theme} onTheme={onTheme} />
       <main className="flex flex-1 flex-col items-center pb-[8vh]">
         {/* Takes as much room as the list's box under the field, past that box's first row: the title
             sits where it would over a list of one row, and a longer list fills its box downward
@@ -318,11 +342,21 @@ const useFlash = () => {
 };
 
 export function App() {
-  const initial = useMemo(() => parseView(window.location.search), []);
+  const initial = useMemo(() => {
+    const parsed = parseView(window.location.search);
+    // A theme the visitor picked before travels in the link, as one picked now does.
+    return { ...parsed, theme: parsed.theme ?? storedTheme() };
+  }, []);
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
-  const theme = useSyncExternalStore(subscribeTheme, getTheme);
+  const system = useSyncExternalStore(subscribeSystemTheme, systemTheme);
+  const theme = view.theme ?? system;
+  useLayoutEffect(() => applyTheme(theme), [theme]);
+  const pickTheme = useCallback((picked: Theme) => {
+    storeTheme(picked);
+    setView((v) => ({ ...v, theme: picked }));
+  }, []);
 
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
@@ -374,19 +408,19 @@ export function App() {
     [ready, view.align, view.range],
   );
 
-  // The chart is drawn in the page's theme, each repo in its slot's color there, or in the night sky's.
+  // The chart is drawn in the page's theme, each repo in its slot's color there.
   const palette = PALETTES[theme];
-  const { stardust, sky } = view;
-  const look: Look = useMemo(() => ({ stardust, sky }), [stardust, sky]);
+  const { stardust } = view;
+  const look: Look = useMemo(() => ({ stardust, theme }), [stardust, theme]);
   const series: ChartSeries[] = useMemo(
     () =>
       ready.map((e) => ({
         id: e.key,
         label: e.name,
-        color: colorIn(palette, sky, e.slot),
+        color: colorIn(palette, e.slot),
         history: e.data.history,
       })),
-    [ready, palette, sky],
+    [ready, palette],
   );
 
   const onZoom = useCallback(
@@ -408,7 +442,7 @@ export function App() {
     series: ready.map((e) => ({
       id: e.key,
       label: e.data.meta.fullName,
-      color: colorIn(palette, sky, e.slot),
+      color: colorIn(palette, e.slot),
       history: e.data.history,
     })),
     align: view.align,
@@ -422,7 +456,6 @@ export function App() {
       IMAGE_SIZES[view.aspect],
       view.legend,
       look,
-      palette,
     ).catch(flashImageFailed);
 
   const timelineOptions = (
@@ -456,11 +489,8 @@ export function App() {
     <Options
       label="Theme"
       value={theme}
-      options={[
-        ["light", "Light"],
-        ["dark", "Dark"],
-      ]}
-      onChange={setTheme}
+      options={THEMES.map((t) => [t, THEME_NAMES[t]])}
+      onChange={pickTheme}
     />
   );
   const stardustOptions = (
@@ -474,40 +504,25 @@ export function App() {
       onChange={(value) => setView((v) => ({ ...v, stardust: value === "on" }))}
     />
   );
-  const skyOptions = (
-    <Options
-      label="Sky"
-      value={view.sky}
-      options={[
-        ["page", "Plain"],
-        ["night", "Night"],
-      ]}
-      onChange={(sky) => setView((v) => ({ ...v, sky }))}
-    />
-  );
-  // The same labeled rows in the sidebar and, on a phone, under the chart. A phone switches the theme
-  // from its header instead.
+  // The same labeled rows in the sidebar and, on a phone, under the chart.
   const settings = (className: string) => (
     <dl className={className}>
       <Setting label="Timeline">{timelineOptions}</Setting>
       <Setting label="Names">{legendOptions}</Setting>
       <Setting label="Aspect">{aspectOptions}</Setting>
-      <Setting label="Theme" className="max-lg:hidden">
-        {themeOptions}
-      </Setting>
+      <Setting label="Theme">{themeOptions}</Setting>
       <Setting label="Stardust">{stardustOptions}</Setting>
-      <Setting label="Sky">{skyOptions}</Setting>
     </dl>
   );
 
   if (entries.length === 0) {
-    return <Landing onAdd={handleAdd} />;
+    return <Landing onAdd={handleAdd} theme={theme} onTheme={pickTheme} />;
   }
 
   const legendItems = entries
     .filter((e) => e.status !== "error")
-    .map((e) => ({ key: e.key, name: e.name, color: colorIn(palette, sky, e.slot) }));
-  const skyInk = chartInk(palette, sky);
+    .map((e) => ({ key: e.key, name: e.name, color: colorIn(palette, e.slot) }));
+  const ground = chartInk(palette).ground;
 
   const actions: ChartAction[] = [
     {
@@ -535,13 +550,9 @@ export function App() {
   // Two columns, the sidebar and the chart, which takes the rest of the width up to its frame's cap
   // (index.css). The whole block sits in the middle of the window. A phone stacks them.
   return (
-    // The repos' colors in the sidebar follow the chart's into the night sky (`data-sky` in index.css).
-    <div
-      data-sky={view.sky}
-      className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14"
-    >
+    <div className="relative flex min-h-dvh flex-col text-[13px] leading-5 lg:pt-16 lg:pb-14">
       {/* A phone has its own sign-in in the sidebar's header. */}
-      <TopBar className="max-lg:hidden" />
+      <TopBar theme={theme} onTheme={pickTheme} className="max-lg:hidden" />
       <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 pb-6 max-lg:max-w-[680px] lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:content-center lg:gap-x-12 lg:px-8 lg:py-0">
         <aside>
           <header className="flex h-10 items-center justify-between lg:h-5">
@@ -555,7 +566,7 @@ export function App() {
               </a>
             </h1>
             <div className="flex items-center gap-1 lg:hidden">
-              <ThemeToggle />
+              <ThemeToggle theme={theme} onChange={pickTheme} />
               <Account compact />
             </div>
           </header>
@@ -603,7 +614,6 @@ export function App() {
                   legend={view.legend}
                   aspect={view.aspect}
                   look={look}
-                  palette={palette}
                   onZoom={onZoom}
                   onReset={onReset}
                 />
@@ -618,12 +628,7 @@ export function App() {
           </div>
           <div className={cx(!charted && "invisible")} inert={!charted}>
             {view.legend !== "ends" && (
-              <ChartLegend
-                items={legendItems}
-                ground={skyInk.ground}
-                night={skyInk.night?.mid ?? null}
-                className="chart-phone-only mt-2"
-              />
+              <ChartLegend items={legendItems} ground={ground} className="chart-phone-only mt-2" />
             )}
             <ZoomHint
               range={zoomed ? formatRange({ from: domain[0], to: domain[1] }, view.align) : null}

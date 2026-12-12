@@ -1,6 +1,6 @@
 // The shared image: a view's chart, drawn by the page's own `ChartDrawing`, with
 // Warpstar's address in its top right corner and each repo's name in a legend or where its line ends,
-// for the link preview (`api/og.ts`, always light) and the page's PNG download (in the page's theme),
+// for the link preview (`api/og.ts`) and the page's PNG download, each in the view's theme,
 // in the shape the page's Aspect setting picks (and the page frames its chart in the same layout); or,
 // for a link with no repos, the landing page's title.
 // Written with `createElement` in a `.ts` file, since Vercel's function builder follows a function's
@@ -17,9 +17,9 @@ import {
 import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
 import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
-import { chartInk, LIGHT, type ChartInk, type Palette } from "../lib/palette.js";
+import { chartInk, PALETTES, skyColor, SUNNY, type ChartInk } from "../lib/palette.js";
 import { defaultLook, defaultView, type Aspect, type Look, type View } from "../lib/view.js";
-import { ChartDrawing, letteringInk, star, trailGradient } from "./ChartDrawing.js";
+import { ChartDrawing, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
 /** The link preview's size in pixels: X's and Open Graph's large card. */
@@ -54,7 +54,7 @@ const frame = (...children: ReactNode[]) =>
       viewBox: `0 0 ${W} ${H}`,
       style: { fontFamily: CHART_FONT },
     },
-    h("rect", { width: W, height: H, style: { fill: LIGHT.page } }),
+    h("rect", { width: W, height: H, style: { fill: SUNNY.page } }),
     ...children,
   );
 
@@ -88,7 +88,7 @@ const genericCard = (fonts: CardFonts) => {
         fontWeight: WORDMARK_WEIGHT,
         fontSize: size,
         letterSpacing: track * size,
-        style: { fill: LIGHT.ink },
+        style: { fill: SUNNY.ink },
       },
       NAME,
     ),
@@ -101,7 +101,7 @@ const genericCard = (fonts: CardFonts) => {
         textAnchor: "middle",
         fontFamily: SANS,
         fontSize: taglineSize,
-        style: { fill: LIGHT.ink3 },
+        style: { fill: SUNNY.ink3 },
       },
       "Track and compare GitHub stars over time",
     ),
@@ -253,7 +253,7 @@ export const cardLayout = (
     fontSize: WATERMARK.fontSize,
   };
   const decor = chartDecor(layout, prepared, look, {
-    // The night sky is the image's whole background.
+    // A theme's sky is the image's whole background.
     backdrop: {
       x: plotLeft,
       y: originY + layout.margin.top,
@@ -297,8 +297,8 @@ export function CardDrawing({
   children?: ReactNode;
 }) {
   const { width: w, height, decor, watermark } = card;
-  const lettering = letteringInk(colors, decor.panel);
-  const ground = decor.panel ? colors.ground : colors.page;
+  // A theme's sky is the whole image, so a key at `y` sits `y / height` of the way down it.
+  const groundAt = (y: number) => (colors.sky ? skyColor(colors.sky, y / height) : colors.ground);
   // Each key is a short trail ending in its star, as the lines end.
   const keys = card.keys.flatMap(({ id: key, label, color, x, y }) => [
     h("path", {
@@ -311,7 +311,7 @@ export function CardDrawing({
     }),
     star(`${key}-star`, x + KEY_TRAIL.to + 1, y, KEY_STAR_R, {
       fill: color,
-      stroke: ground,
+      stroke: groundAt(y),
       strokeWidth: 1.5,
       paintOrder: "stroke",
     }),
@@ -323,7 +323,7 @@ export function CardDrawing({
         y,
         dy: NAME_DY,
         fontSize: LARGE.label,
-        fill: lettering.ink,
+        fill: colors.ink,
       },
       label,
     ),
@@ -335,8 +335,15 @@ export function CardDrawing({
     h(
       "defs",
       null,
-      card.keys.map(({ id: key, color, x }) =>
-        trailGradient(`${id}-key-${key}`, x + KEY_TRAIL.from, x + KEY_TRAIL.to, color, ground, 0.3),
+      card.keys.map(({ id: key, color, x, y }) =>
+        trailGradient(
+          `${id}-key-${key}`,
+          x + KEY_TRAIL.from,
+          x + KEY_TRAIL.to,
+          color,
+          groundAt(y),
+          0.3,
+        ),
       ),
     ),
     h(
@@ -357,7 +364,7 @@ export function CardDrawing({
         y: watermark.y,
         dy: NAME_DY,
         fontSize: watermark.fontSize,
-        fill: lettering.quiet,
+        fill: colors.ink3,
       },
       WATERMARK_URL,
     ),
@@ -365,7 +372,7 @@ export function CardDrawing({
   );
 }
 
-/** A view's chart in `palette`'s colors, `pxWidth` by `pxHeight`. */
+/** A view's chart in its theme, `pxWidth` by `pxHeight`. */
 const chartCard = (
   chart: ChartOptions,
   fonts: CardFonts,
@@ -373,7 +380,6 @@ const chartCard = (
   pxHeight: number,
   place: LegendPlace,
   look: Look,
-  palette: Palette,
   id: string,
 ) => {
   const card = cardLayout(chart, fonts.chart, pxWidth, pxHeight, place, look);
@@ -386,13 +392,13 @@ const chartCard = (
       viewBox: `0 0 ${card.width} ${card.height}`,
       style: { fontFamily: CHART_FONT },
     },
-    h(CardDrawing, { id, card, colors: chartInk(palette, look.sky) }),
+    h(CardDrawing, { id, card, colors: chartInk(PALETTES[look.theme]) }),
   );
 };
 
 /**
  * The image for a view's chart, `pxWidth` by `pxHeight` (the link preview's 1200 by 630, or the
- * download's size), drawn as `look` says in `palette`'s theme, or the landing title without one.
+ * download's size), drawn as `look` says, in its theme, or the landing title without one.
  */
 export function ShareCard({
   chart,
@@ -401,7 +407,6 @@ export function ShareCard({
   pxHeight = CARD_HEIGHT,
   legend = defaultView.legend,
   look = defaultLook,
-  palette = LIGHT,
 }: {
   chart: ChartOptions | null;
   fonts: CardFonts;
@@ -409,11 +414,9 @@ export function ShareCard({
   pxHeight?: number;
   legend?: LegendPlace;
   look?: Look;
-  /** The chart's colors: light for the link preview, the page's theme for the download. */
-  palette?: Palette;
 }) {
   const id = useId();
   return chart && chart.series.length > 0
-    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, look, palette, id)
+    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, look, id)
     : genericCard(fonts);
 }

@@ -13,8 +13,17 @@ import { getSession, signIn, signOut, subscribe } from "../lib/session";
 import { fetchSuggestions, suggestionQuery, withSuggestion, type Suggestion } from "../lib/suggest";
 import { MAX_REPOS } from "../lib/view";
 import { seriesColor, type RepoEntry } from "../state/useRepos";
-import { getTheme, setTheme, subscribeTheme } from "../lib/theme";
-import { ChevronIcon, CrossIcon, cx, GitHubMark, MoonIcon, StarIcon, SunIcon } from "./ui";
+import type { Theme } from "../lib/palette";
+import {
+  ChevronIcon,
+  CrossIcon,
+  cx,
+  DuskIcon,
+  GitHubMark,
+  MoonIcon,
+  StarIcon,
+  SunIcon,
+} from "./ui";
 
 // The sidebar's pieces, top to bottom: the add field, the repos as chips that are the chart's
 // legend, and the settings; then the account, which sits in the page's top bar. Rows are 28px on a
@@ -501,21 +510,36 @@ export function TextAction({
 }
 
 /** Sign-in, or who is signed in, with sign-out in a menu. `compact` is the phone header's version. */
-/** Switches the page between light and dark, showing the theme it switches to. */
-export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribeTheme, getTheme);
-  const next = theme === "dark" ? "light" : "dark";
+/** The themes as the page names them, in the order the switch steps through them. */
+export const THEME_NAMES: Record<Theme, string> = {
+  sunny: "Sunny",
+  dusk: "Dusk",
+  midnight: "Midnight",
+};
+const NEXT_THEME: Record<Theme, Theme> = { sunny: "dusk", dusk: "midnight", midnight: "sunny" };
+
+/** Steps the page to its next theme, showing the one it switches to. */
+export function ThemeToggle({
+  theme,
+  onChange,
+}: {
+  theme: Theme;
+  onChange: (theme: Theme) => void;
+}) {
+  const next = NEXT_THEME[theme];
   return (
     <button
       type="button"
-      onClick={() => setTheme(next)}
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
+      onClick={() => onChange(next)}
+      aria-label={`Switch to ${THEME_NAMES[next]}`}
+      title={`Switch to ${THEME_NAMES[next]}`}
       className={cx(quiet, "flex size-7 items-center justify-center max-lg:size-9")}
     >
       {/* Each lowered onto the sign-in label's capitals, measured with the optical-spacing skill. */}
-      {next === "light" ? (
+      {next === "sunny" ? (
         <SunIcon className="size-3.5 translate-y-[0.3px]" />
+      ) : next === "dusk" ? (
+        <DuskIcon className="size-3.5" />
       ) : (
         <MoonIcon className="size-3.5 translate-y-[0.2px]" />
       )}

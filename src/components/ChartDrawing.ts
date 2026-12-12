@@ -6,9 +6,9 @@
 // imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, Fragment, type ReactNode } from "react";
 import type { ChartLayout } from "../lib/chart.js";
-import { PANEL_BELOW, trailFloor, trailStrength, type Decor, type Panel } from "../lib/decor.js";
+import { trailFloor, trailStrength, type Decor } from "../lib/decor.js";
 import { FIGURES_DY, NAME_DY } from "../lib/lettering.js";
-import { mix, type ChartInk } from "../lib/palette.js";
+import { mix, SKY_MID, skyColor, type ChartInk, type SkyColors } from "../lib/palette.js";
 
 /** The logo's star (`public/favicon.svg`), its middle at 32.2,32.2 and its points about 22.5 out. */
 const STAR_PATH =
@@ -89,29 +89,37 @@ const ids = (prefix: string) => ({
   trail: (i: number) => `${prefix}-trail-${i}`,
 });
 
-/** The x labels' middle, under the axis or the night sky's panel. */
-export const xLabelY = (layout: ChartLayout, decor: Decor) =>
-  layout.innerH + (decor.panel && !decor.panel.whole ? PANEL_BELOW + 17 : 19);
+/** The x labels' middle, under the axis. */
+export const xLabelY = (layout: ChartLayout) => layout.innerH + 19;
 
-/** The inks lettering takes where it sits: on the page, or with the whole image a night sky, on it. */
-export const letteringInk = (colors: ChartInk, panel: Panel | null) =>
-  panel?.whole && colors.night
-    ? { ink: colors.night.ink, quiet: colors.night.ink2, ground: colors.night.mid }
-    : { ink: colors.ink, quiet: colors.ink3, ground: colors.page };
+/** Where a sky lies, in the plot's coordinates: from `y` down `h`. */
+export interface SkySpan {
+  y: number;
+  h: number;
+}
 
-const skyGradient = (id: string, colors: ChartInk) =>
+/**
+ * The ground at `y` in the plot, for what rings in it or is cut out of the lines: in a sky lying
+ * over `span`, its color there, so no ring shows; else the ground's one color.
+ */
+export const groundAt = (colors: ChartInk, span: SkySpan | null, y: number) =>
+  colors.sky && span ? skyColor(colors.sky, (y - span.y) / span.h) : colors.ground;
+
+/** The sky from its top down, its middle where the page's (index.css) has it. */
+const skyGradient = (id: string, sky: SkyColors) =>
   h(
     "linearGradient",
     { id, x1: 0, y1: 0, x2: 0, y2: 1 },
-    h("stop", { offset: 0, stopColor: colors.night!.top }),
-    h("stop", { offset: 0.62, stopColor: colors.night!.mid }),
-    h("stop", { offset: 1, stopColor: colors.night!.bottom }),
+    h("stop", { offset: 0, stopColor: sky.top }),
+    h("stop", { offset: SKY_MID, stopColor: sky.mid }),
+    h("stop", { offset: 1, stopColor: sky.bottom }),
   );
 
 /**
  * The chart's ground, rules, axis, ticks, trails and stars, for an `<svg>` of the layout's size, and
- * what `decor` adds: stardust and a night sky. `children` draw over it in the plot's coordinates.
- * `xTicks` defaults to all of the layout's.
+ * what `decor` adds: stardust, an image's sky and the night's stars. `children` draw over it in the
+ * plot's coordinates. `xTicks` defaults to all of the layout's. On the page, a theme's sky is the
+ * page's own, behind the drawing, lying over `pageSky`.
  */
 export function ChartDrawing({
   id,
@@ -119,6 +127,7 @@ export function ChartDrawing({
   decor,
   colors,
   xTicks = layout.xTicks,
+  pageSky = null,
   children,
 }: {
   id: string;
@@ -126,17 +135,18 @@ export function ChartDrawing({
   decor: Decor;
   colors: ChartInk;
   xTicks?: ChartLayout["xTicks"];
+  pageSky?: SkySpan | null;
   children?: ReactNode;
 }) {
   const { width, height, margin, innerW, innerH, size, x, yOf } = layout;
   const { look, panel } = decor;
-  const night = panel ? colors.night : null;
+  const night = look.theme === "dusk";
   const ground = colors.ground;
+  const at = (y: number) => groundAt(colors, panel ?? pageSky, y);
   const glow = colors.glow;
   const floor = trailFloor(look, glow);
   const stardust = look.stardust;
   const id_ = ids(id);
-  const lettering = letteringInk(colors, panel);
   const trails = layout.paths.filter((p) => p.points.length > 0);
   const tips = trails.flatMap((p) => (p.tip ? [{ ...p.tip, id: p.id, color: p.color }] : []));
   // Room on every side for a blur to spread into, in the plot's coordinates.
@@ -150,8 +160,6 @@ export function ChartDrawing({
   const trailWidth = night ? 1.75 : stardust ? 1.3 : 1.6;
   const glowOpacity = night ? 0.78 : stardust ? 0.52 : 0.75;
   const rules = layout.yTicks.filter((t) => yOf(t.value) < innerH - 2);
-  const yLabelX = panel && !panel.whole ? panel.x - 8 : -10;
-  const tickTop = panel && !panel.whole ? innerH + PANEL_BELOW + 1 : innerH + 1;
 
   const dust = decor.motes.map((m, i) => {
     const color = m.bright && glow ? mix(m.color, "#ffffff", 0.58) : m.color;
@@ -181,8 +189,8 @@ export function ChartDrawing({
         ]
       : [
           star(`${t.id}-ko`, t.x, t.y, STAR_R, {
-            fill: ground,
-            stroke: ground,
+            fill: at(t.y),
+            stroke: at(t.y),
             strokeWidth: 3,
             strokeLinejoin: "round",
           }),
@@ -210,7 +218,7 @@ export function ChartDrawing({
           floor,
         ),
       ),
-      night && skyGradient(id_.sky, colors),
+      panel && colors.sky && skyGradient(id_.sky, colors.sky),
       glow &&
         h(
           "filter",
@@ -226,17 +234,10 @@ export function ChartDrawing({
       h(
         "clipPath",
         { id: id_.clip },
-        panel && !panel.whole
-          ? h("rect", { x: panel.x, y: panel.y, width: panel.w, height: panel.h, rx: panel.rx })
-          : h("rect", {
-              x: -4,
-              y: -margin.top,
-              width: innerW + 10,
-              height: innerH + margin.top + 4,
-            }),
+        h("rect", { x: -4, y: -margin.top, width: innerW + 10, height: innerH + margin.top + 4 }),
       ),
     ),
-    h("rect", { width, height, fill: colors.page }),
+    !colors.sky && h("rect", { width, height, fill: colors.page }),
     h(
       "g",
       { transform: `translate(${margin.left},${margin.top})` },
@@ -246,7 +247,6 @@ export function ChartDrawing({
           y: panel.y,
           width: panel.w,
           height: panel.h,
-          rx: panel.rx,
           fill: `url(#${id_.sky})`,
         }),
       decor.skyStars.map((s, i) =>
@@ -259,61 +259,40 @@ export function ChartDrawing({
           fillOpacity: s.opacity.toFixed(2),
         }),
       ),
-      // A faint rule across the plot at each value, but the axis's own; in a panel, edge to edge.
+      // A faint rule across the plot at each value, but the axis's own.
       h(
         "g",
         {
           fill: "none",
           strokeWidth: 0.8,
-          stroke: night ? night.rule : colors.rule,
-          strokeOpacity: night ? night.ruleAlpha : colors.ruleAlpha,
+          stroke: colors.rule,
+          strokeOpacity: colors.ruleAlpha,
         },
-        rules.map((t) =>
-          h("path", {
-            key: t.value,
-            d:
-              panel && !panel.whole
-                ? `M${panel.x},${yOf(t.value)}H${panel.x + panel.w}`
-                : `M0,${yOf(t.value)}H${innerW}`,
-          }),
-        ),
+        rules.map((t) => h("path", { key: t.value, d: `M0,${yOf(t.value)}H${innerW}` })),
       ),
-      night &&
-        panel &&
-        !panel.whole &&
-        h("rect", {
-          x: panel.x + 0.5,
-          y: panel.y + 0.5,
-          width: panel.w - 1,
-          height: panel.h - 1,
-          rx: panel.rx,
-          fill: "none",
-          stroke: night.border,
-          strokeOpacity: night.borderAlpha,
-          strokeWidth: 1,
-        }),
+      // A sky has no ground line, only the ticks.
       h(
         "g",
         {
           fill: "none",
           strokeWidth: 0.8,
-          stroke: panel?.whole && night ? night.ink2 : colors.axis,
-          strokeOpacity: panel?.whole ? 0.45 : 1,
+          stroke: colors.sky ? colors.ink2 : colors.axis,
+          strokeOpacity: colors.sky ? 0.45 : 1,
         },
-        !panel && h("path", { d: `M0,${innerH}H${innerW}` }),
-        h("path", { d: xTicks.map((t) => `M${x(t.x)},${tickTop}v4`).join("") }),
+        !colors.sky && h("path", { d: `M0,${innerH}H${innerW}` }),
+        h("path", { d: xTicks.map((t) => `M${x(t.x)},${innerH + 1}v4`).join("") }),
       ),
       layout.yTicks.map((t) =>
         h(
           "text",
           {
             key: t.value,
-            x: yLabelX,
+            x: -10,
             y: yOf(t.value),
             dy: FIGURES_DY,
             textAnchor: "end",
             fontSize: size.tick,
-            fill: lettering.quiet,
+            fill: colors.ink3,
           },
           t.text,
         ),
@@ -324,11 +303,11 @@ export function ChartDrawing({
           {
             key: t.x,
             x: x(t.x),
-            y: xLabelY(layout, decor),
+            y: xLabelY(layout),
             dy: FIGURES_DY,
             textAnchor: t.anchor,
             fontSize: size.tick,
-            fill: lettering.quiet,
+            fill: colors.ink3,
           },
           t.label,
         ),
@@ -374,7 +353,7 @@ export function ChartDrawing({
             dy: NAME_DY,
             fontSize: size.label,
             fill: l.color,
-            ...halo(ground),
+            ...halo(at(l.y)),
           },
           l.name,
         ),

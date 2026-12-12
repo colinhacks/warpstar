@@ -2,7 +2,6 @@ import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { ChartOptions } from "../lib/chart";
-import { DARK } from "../lib/palette";
 import { cardLayout, ShareCard } from "./ShareCard";
 
 const fonts = {
@@ -40,8 +39,7 @@ it("gives two images on one page ids of their own, so neither draws with the oth
         fonts,
         pxWidth: 1200,
         pxHeight: 1200,
-        look: { stardust: false, sky: "night" },
-        palette: DARK,
+        look: { stardust: false, theme: "dusk" },
       }),
     ),
   );

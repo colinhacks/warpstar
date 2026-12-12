@@ -12,21 +12,18 @@ export interface LegendItem {
 /**
  * Each repo's key, a short trail ending in its star, beside its full name, its owner quieter, as the
  * shared image draws its legend (src/components/ShareCard.ts): under the chart, centered and wrapping,
- * or with `column` one name per row. On a night sky each key sits in a scrap of it. It lists every
- * repo in the link from the first paint, loaded or not, so it never changes size as they arrive.
+ * or with `column` one name per row. It lists every repo in the link from the first paint, loaded or
+ * not, so it never changes size as they arrive.
  */
 export function ChartLegend({
   items,
   ground,
-  night = null,
   column = false,
   className,
 }: {
   items: LegendItem[];
-  /** What the keys are drawn on: the page's colour, or the night sky's. */
+  /** What the keys are drawn on: the page's colour, or the middle of its sky. */
   ground: string;
-  /** The night sky's colour, to set each key in, or null on the page. */
-  night?: string | null;
   column?: boolean;
   className?: string;
 }) {
@@ -54,7 +51,6 @@ export function ChartLegend({
               className="shrink-0 translate-y-[1.1px] overflow-visible"
             >
               <defs>{trailGradient(`${id}-${i}`, 2, 18, item.color, ground, 0.3)}</defs>
-              {night && <rect x="-1" y="0" width="28" height="14" rx="7" fill={night} />}
               <path
                 d="M2,7H18"
                 stroke={`url(#${id}-${i})`}

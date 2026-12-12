@@ -21,9 +21,9 @@ import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
 import { CHART_FONT, FIGURES_DY } from "../lib/lettering";
-import { chartInk, type Palette } from "../lib/palette";
+import { chartInk, PALETTES } from "../lib/palette";
 import type { Aspect, Look } from "../lib/view";
-import { ChartDrawing, halo, letteringInk, xLabelY } from "./ChartDrawing";
+import { ChartDrawing, groundAt, halo, xLabelY, type SkySpan } from "./ChartDrawing";
 import { CardDrawing, cardLayout, IMAGE_SIZES, type LegendPlace } from "./ShareCard";
 
 export type { ChartSeries };
@@ -38,10 +38,8 @@ interface StarChartProps {
   legend: LegendPlace;
   /** The downloaded image's shape, which a wide enough page frames the chart in. */
   aspect: Aspect;
-  /** How the chart is drawn: its trails and its sky. */
+  /** How the chart is drawn: its trails and its theme. */
   look: Look;
-  /** The page's theme's colors, which the chart is drawn in. */
-  palette: Palette;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 }
@@ -54,6 +52,19 @@ const textWidth = (text: string, size: number) => {
   }
   canvas.font = `${size}px ${CHART_FONT}`;
   return canvas.measureText(text).width;
+};
+
+/**
+ * Where the page's sky (index.css: from the page's top down the window's largest height) lies in the
+ * plot's coordinates, its plot `plotTop` down the `<svg>`.
+ */
+const pageSkySpan = (svg: SVGSVGElement, plotTop: number): SkySpan => {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;top:0;height:100lvh;visibility:hidden";
+  document.body.append(probe);
+  const h = probe.offsetHeight;
+  probe.remove();
+  return { y: -Math.round(svg.getBoundingClientRect().top + window.scrollY + plotTop), h };
 };
 
 /**
@@ -77,12 +88,13 @@ function StarChartImpl({
   legend,
   aspect,
   look,
-  palette,
   onZoom,
   onReset,
 }: StarChartProps) {
   const endNames = legend === "ends";
   const wrapRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [pageSky, setPageSky] = useState<SkySpan | null>(null);
   const drawingId = useId();
   const [box, setBox] = useState<Box>({ width: 0, framed: false });
   const [fontsReady, setFontsReady] = useState(false);
@@ -140,8 +152,14 @@ function StarChartImpl({
     () => card?.decor ?? chartDecor(layout, prepared, look),
     [card, layout, prepared, look],
   );
-  const colors = useMemo(() => chartInk(palette, look.sky), [palette, look.sky]);
-  const lettering = letteringInk(colors, decor.panel);
+  const colors = useMemo(() => chartInk(PALETTES[look.theme]), [look.theme]);
+  // On the page, what rings in the chart takes the color of the page's sky behind it.
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    const next = !card && colors.sky && svg ? pageSkySpan(svg, layout.margin.top) : null;
+    setPageSky((old) => (old?.y === next?.y && old?.h === next?.h ? old : next));
+  }, [card, colors.sky, layout]);
+  const sky = card ? card.decor.panel : pageSky;
   const { size, margin, innerW, innerH, x, yOf, x0, x1 } = layout;
   // The drawing's units per page pixel, and where its plot starts in them.
   const unit = card ? card.width / box.width : 1;
@@ -277,7 +295,7 @@ function StarChartImpl({
     .map((s) => `${s.label}: ${formatFull(cumulative(s.history.daily).at(-1) ?? 0)} stars`)
     .join(", ");
 
-  const guide = colors.night && decor.panel ? colors.night.ink : colors.ink;
+  const guide = colors.ink;
   const overlays = (
     <>
       {brush && (
@@ -317,7 +335,7 @@ function StarChartImpl({
               cy={yOf(value)}
               r={3.4}
               strokeWidth={1.6}
-              fill={colors.ground}
+              fill={groundAt(colors, sky, yOf(value))}
               stroke={s.color}
             />
           ))}
@@ -331,29 +349,29 @@ function StarChartImpl({
                   dy={FIGURES_DY}
                   textAnchor={readout.anchor}
                   fontSize={size.value}
-                  {...halo(colors.ground)}
+                  {...halo(groundAt(colors, sky, v.y))}
                 >
-                  {v.name && <tspan fill={colors.groundInk2}>{v.name}</tspan>}
-                  <tspan fill={colors.groundInk} fontWeight={500}>
+                  {v.name && <tspan fill={colors.ink2}>{v.name}</tspan>}
+                  <tspan fill={colors.ink} fontWeight={500}>
                     {v.value}
                   </tspan>
                 </text>
               ))}
-              <g transform={`translate(${readout.date.x},${xLabelY(layout, decor)})`}>
+              <g transform={`translate(${readout.date.x},${xLabelY(layout)})`}>
                 <rect
                   x={-readout.date.w / 2}
                   y={-(size.tick + 8) / 2}
                   width={readout.date.w}
                   height={size.tick + 8}
                   rx={(size.tick + 8) / 2}
-                  fill={lettering.ink}
+                  fill={colors.ink}
                 />
                 <text
                   textAnchor="middle"
                   dy={FIGURES_DY}
                   fontSize={size.tick}
                   fontWeight={500}
-                  fill={lettering.ground}
+                  fill={colors.ground}
                 >
                   {hover.title}
                 </text>
@@ -370,6 +388,7 @@ function StarChartImpl({
     <div ref={wrapRef} className="relative h-full select-none">
       {box.width > 0 && (
         <svg
+          ref={svgRef}
           width={box.width}
           height={card ? (box.width * card.height) / card.width : layout.height}
           viewBox={card ? `0 0 ${card.width} ${card.height}` : undefined}
@@ -397,6 +416,7 @@ function StarChartImpl({
               decor={decor}
               colors={colors}
               xTicks={visibleTicks}
+              pageSky={pageSky}
             >
               {overlays}
             </ChartDrawing>

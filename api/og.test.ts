@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubError, type RepoData } from "../src/lib/github";
-import { LIGHT } from "../src/lib/palette";
+import { DUSK, SUNNY } from "../src/lib/palette";
 import { parseView } from "../src/lib/view";
 import { loadRepo } from "./_load";
 import { GET, viewChart } from "./og";
@@ -51,7 +51,7 @@ const og = async (query: string) => {
 describe("GET /api/og", () => {
   it("draws a view's chart as a 1200 by 630 PNG, cached for a day", async () => {
     serve();
-    const { response, bytes } = await og("?repos=colinhacks/zod,vercel/swr&sky=night");
+    const { response, bytes } = await og("?repos=colinhacks/zod,vercel/swr&theme=dusk");
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
     expect(pngSize(bytes)).toEqual({ width: 1200, height: 630 });
@@ -92,9 +92,11 @@ describe("viewChart", () => {
     );
     const chart = viewChart(view, [null, REPOS["colinhacks/zod"]!, REPOS["vercel/swr"]!]);
     expect(chart?.series.map((s) => [s.label, s.color])).toEqual([
-      ["colinhacks/zod", LIGHT.series[1]],
-      ["vercel/swr", LIGHT.series[2]],
+      ["colinhacks/zod", SUNNY.series[1]],
+      ["vercel/swr", SUNNY.series[2]],
     ]);
+    const night = viewChart({ ...view, theme: "dusk" }, [null, REPOS["colinhacks/zod"]!, null]);
+    expect(night?.series.map((s) => s.color)).toEqual([DUSK.series[1]]);
     expect(chart?.zoomed).toBe(true);
     expect(chart?.domain).toEqual([
       Date.UTC(2024, 0, 1) / 86_400_000,

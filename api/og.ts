@@ -1,7 +1,7 @@
 import type { ChartOptions } from "../src/lib/chart.js";
 import { viewDomain } from "../src/lib/chart.js";
 import type { RepoData } from "../src/lib/github.js";
-import { LIGHT, seriesColor } from "../src/lib/palette.js";
+import { PALETTES, seriesColor } from "../src/lib/palette.js";
 import { lookOf, parseView, type View } from "../src/lib/view.js";
 import { renderCard } from "./_card.js";
 import { loadRepo } from "./_load.js";
@@ -30,10 +30,11 @@ const loadWithin = async (name: string): Promise<{ data: RepoData; stale: boolea
 };
 
 /**
- * The chart a view draws from the repos that loaded, each in the color of its place in the link, as
- * the page colors them when it opens the link. Null when none loaded.
+ * The chart a view draws from the repos that loaded, each in the color of its place in the link in the
+ * view's theme, as the page colors them when it opens the link. Null when none loaded.
  */
 export const viewChart = (view: View, repos: Array<RepoData | null>): ChartOptions | null => {
+  const palette = PALETTES[lookOf(view).theme];
   const seen = new Set<string>();
   const series = repos.flatMap((data, slot) => {
     const id = data?.meta.fullName.toLowerCase();
@@ -41,7 +42,7 @@ export const viewChart = (view: View, repos: Array<RepoData | null>): ChartOptio
       return [];
     }
     seen.add(id);
-    const color = seriesColor(LIGHT, view.sky, slot);
+    const color = seriesColor(palette, slot);
     return [{ id, label: data.meta.fullName, color, history: data.history }];
   });
   if (series.length === 0) {

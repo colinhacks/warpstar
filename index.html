@@ -31,20 +31,28 @@
       type="font/woff2"
       crossorigin
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#dceafc" />
     <script>
-      // The visitor's theme, or the system's, before the first paint (src/lib/theme.ts).
+      // The link's theme, else the visitor's, else the system's, before the first paint
+      // (src/lib/theme.ts), and the top of its sky for the browser's chrome (src/lib/palette.ts).
       (function () {
-        var theme;
-        try {
-          theme = localStorage.getItem("warpstar:theme");
-        } catch (e) {}
-        if (theme !== "light" && theme !== "dark") {
-          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        var chrome = { sunny: "#dceafc", dusk: "#090f24", midnight: "#070708" };
+        var known = function (t) {
+          return Object.prototype.hasOwnProperty.call(chrome, t);
+        };
+        var params = new URLSearchParams(location.search);
+        var theme = params.get("theme") || (params.get("sky") === "night" ? "dusk" : null);
+        if (!known(theme)) {
+          try {
+            theme = localStorage.getItem("warpstar:theme");
+          } catch (e) {}
+          theme = theme === "light" ? "sunny" : theme === "dark" ? "midnight" : theme;
+        }
+        if (!known(theme)) {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "sunny";
         }
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content =
-          theme === "dark" ? "#141415" : "#ffffff";
+        document.querySelector('meta[name="theme-color"]').content = chrome[theme];
       })();
     </script>
   </head>

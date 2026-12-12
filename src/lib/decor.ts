@@ -1,9 +1,10 @@
 // What the chart draws along and around its lines, beyond the lines themselves: the stardust a trail
-// leaves, and the night sky's panel and its stars.
+// leaves, the sky behind an image, and the night's stars.
 // Worked out without a DOM from a layout, in the plot's coordinates, and seeded, so the page, the PNG
 // and the link preview draw the same decor. The functions import this, so its relative imports name
 // their `.js` files (see AGENTS.md).
 import type { ChartLayout, Point, PreparedSeries } from "./chart.js";
+import { PALETTES } from "./palette.js";
 import type { Look } from "./view.js";
 
 /** A layout narrower than this is a phone's, and its decor is a step finer. */
@@ -23,17 +24,12 @@ export interface Mote {
   sparkle: boolean;
 }
 
-/**
- * The night sky, in the plot's coordinates: a panel set into the page that runs past the plot on every
- * side, or (`whole`) the image's whole background, its lettering on the sky.
- */
+/** The sky an image is drawn on, in the plot's coordinates: the image's whole background. */
 export interface Panel {
   x: number;
   y: number;
   w: number;
   h: number;
-  rx: number;
-  whole: boolean;
 }
 
 /** A star in the night sky. */
@@ -53,15 +49,12 @@ export interface Decor {
   skyStars: SkyStar[];
 }
 
-/** How far the night sky's panel runs under the plot. */
-export const PANEL_BELOW = 6;
-
 /** A trail's strength `t` of the way along it, from `floor` at its start to 1 at its end. */
 export const trailStrength = (t: number, floor: number) => floor + (1 - floor) * t ** 1.35;
 
 /** A trail's strength where it starts: fainter in the night sky, and stronger under stardust. */
 export const trailFloor = (look: Look, glow: boolean) =>
-  look.sky === "night" ? 0.28 : look.stardust ? (glow ? 0.36 : 0.42) : 0.3;
+  look.theme === "dusk" ? 0.28 : look.stardust ? (glow ? 0.36 : 0.42) : 0.3;
 
 /** A string's FNV-1a hash, to seed a repo's stardust by its name. */
 const hash = (text: string) => {
@@ -231,7 +224,7 @@ const dustAlong = (
   return motes;
 };
 
-/** Where the night sky lies over the image, in the image's units: its whole background. */
+/** Where the image's sky lies over it, in the image's units: its whole background. */
 export interface Backdrop {
   /** The plot's top left corner, from the image's. */
   x: number;
@@ -239,35 +232,6 @@ export interface Backdrop {
   width: number;
   height: number;
 }
-
-/**
- * The night sky: the image's whole background, or on a phone, a panel set into the page around the
- * plot, under the lettering's room at its top, and around any names at the lines' ends.
- */
-const panelOf = (layout: ChartLayout, narrow: boolean, backdrop: Backdrop | null): Panel => {
-  if (backdrop) {
-    return {
-      x: -backdrop.x,
-      y: -backdrop.y,
-      w: backdrop.width,
-      h: backdrop.height,
-      rx: 0,
-      whole: true,
-    };
-  }
-  const left = narrow ? 5 : 6;
-  const top = layout.margin.top - 2;
-  const right =
-    layout.endLabels.length > 0 ? layout.margin.right - 4 : Math.min(13, layout.margin.right - 1);
-  return {
-    x: -left,
-    y: -top,
-    w: layout.innerW + left + right,
-    h: layout.innerH + top + PANEL_BELOW,
-    rx: narrow ? 10 : 12,
-    whole: false,
-  };
-};
 
 /** A sparse, faint field of stars over the plot and the room above it, kept clear of the lines and their ends. */
 const starsOf = (layout: ChartLayout, narrow: boolean): SkyStar[] => {
@@ -311,8 +275,8 @@ const starsOf = (layout: ChartLayout, narrow: boolean): SkyStar[] => {
 };
 
 /**
- * Everything `look` adds to a chart laid out as `layout`. In an image, `backdrop` places its night sky
- * over the image's whole background; without one, the sky is a panel set into the page.
+ * Everything `look` adds to a chart laid out as `layout`. In an image, `backdrop` places the theme's
+ * sky over the image's whole background; on the page, the page's own sky is behind the chart.
  */
 export const chartDecor = (
   layout: ChartLayout,
@@ -322,14 +286,17 @@ export const chartDecor = (
 ): Decor => {
   const narrow = layout.innerW < NARROW_BELOW;
   const byId = new Map(prepared.map((s) => [s.id, s]));
-  const night = look.sky === "night";
+  const night = look.theme === "dusk";
   return {
     look,
     narrow,
     motes: look.stardust
       ? layout.paths.flatMap((p) => dustAlong(p, byId.get(p.id), layout, narrow))
       : [],
-    panel: night ? panelOf(layout, narrow, backdrop) : null,
+    panel:
+      backdrop && PALETTES[look.theme].sky
+        ? { x: -backdrop.x, y: -backdrop.y, w: backdrop.width, h: backdrop.height }
+        : null,
     skyStars: night ? starsOf(layout, narrow) : [],
   };
 };

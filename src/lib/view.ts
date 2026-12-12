@@ -1,5 +1,5 @@
 import { DAY_MS, parseRepoInput } from "./github.js";
-import type { Sky } from "./palette.js";
+import { THEMES, type Theme } from "./palette.js";
 
 export interface View {
   repos: string[];
@@ -13,12 +13,15 @@ export interface View {
   aspect: Aspect;
   /** Whether each repo's trail sheds stardust, or is a plain line. */
   stardust: boolean;
-  /** What the lines are drawn on: the page, or a night sky. */
-  sky: Sky;
+  /**
+   * The theme the link was made in, which the page, the PNG and the link preview take; null for the
+   * visitor's own, which the link preview reads as Sunny.
+   */
+  theme: Theme | null;
 }
 
 /** How the chart is drawn, apart from what it shows. */
-export type Look = Pick<View, "stardust" | "sky">;
+export type Look = Pick<View, "stardust"> & { theme: Theme };
 
 export const ASPECTS = ["16:9", "1:1", "4:5"] as const;
 export type Aspect = (typeof ASPECTS)[number];
@@ -32,13 +35,13 @@ export const defaultView: View = {
   legend: "ends",
   aspect: "16:9",
   stardust: true,
-  sky: "page",
+  theme: null,
 };
 
-/** How `view` draws the chart. */
-export const lookOf = ({ stardust, sky }: View): Look => ({
+/** How `view` draws the chart, in `theme` where the view doesn't name one. */
+export const lookOf = ({ stardust, theme }: View, fallback: Theme = "sunny"): Look => ({
   stardust,
-  sky,
+  theme: theme ?? fallback,
 });
 export const defaultLook = lookOf(defaultView);
 
@@ -76,6 +79,10 @@ export const parseView = (search: string): View => {
   const align = params.get("align") === "age" ? "age" : "date";
   const legend = params.get("legend");
   const aspect = ASPECTS.find((a) => a === params.get("aspect"));
+  // A link from before the themes said `sky=night`.
+  const theme =
+    THEMES.find((t) => t === params.get("theme")) ??
+    (params.get("sky") === "night" ? "dusk" : null);
   return {
     repos,
     align,
@@ -83,7 +90,7 @@ export const parseView = (search: string): View => {
     legend: legend === "bottom" || legend === "right" ? legend : "ends",
     aspect: aspect ?? "16:9",
     stardust: params.get("stardust") !== "off",
-    sky: params.get("sky") === "night" ? "night" : "page",
+    theme,
   };
 };
 
@@ -110,8 +117,8 @@ export const formatView = (view: View) => {
   if (!view.stardust) {
     parts.push("stardust=off");
   }
-  if (view.sky === "night") {
-    parts.push("sky=night");
+  if (view.theme) {
+    parts.push(`theme=${view.theme}`);
   }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };
