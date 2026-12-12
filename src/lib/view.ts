@@ -15,7 +15,7 @@ export interface View {
   stardust: boolean;
   /**
    * The theme the link was made in, which the page, the PNG and the link preview take; null for the
-   * visitor's own, which the link preview reads as Sunny.
+   * default (Midnight).
    */
   theme: Theme | null;
 }
@@ -39,7 +39,7 @@ export const defaultView: View = {
 };
 
 /** How `view` draws the chart, in `theme` where the view doesn't name one. */
-export const lookOf = ({ stardust, theme }: View, fallback: Theme = "sunny"): Look => ({
+export const lookOf = ({ stardust, theme }: View, fallback: Theme = "midnight"): Look => ({
   stardust,
   theme: theme ?? fallback,
 });

@@ -17,7 +17,7 @@ import {
 import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
 import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
-import { chartInk, PALETTES, skyColor, SUNNY, type ChartInk } from "../lib/palette.js";
+import { chartInk, MIDNIGHT, PALETTES, skyColor, type ChartInk } from "../lib/palette.js";
 import { defaultLook, defaultView, type Aspect, type Look, type View } from "../lib/view.js";
 import { ChartDrawing, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
@@ -54,7 +54,7 @@ const frame = (...children: ReactNode[]) =>
       viewBox: `0 0 ${W} ${H}`,
       style: { fontFamily: CHART_FONT },
     },
-    h("rect", { width: W, height: H, style: { fill: SUNNY.page } }),
+    h("rect", { width: W, height: H, style: { fill: MIDNIGHT.page } }),
     ...children,
   );
 
@@ -88,7 +88,7 @@ const genericCard = (fonts: CardFonts) => {
         fontWeight: WORDMARK_WEIGHT,
         fontSize: size,
         letterSpacing: track * size,
-        style: { fill: SUNNY.ink },
+        style: { fill: MIDNIGHT.ink },
       },
       NAME,
     ),
@@ -101,7 +101,7 @@ const genericCard = (fonts: CardFonts) => {
         textAnchor: "middle",
         fontFamily: SANS,
         fontSize: taglineSize,
-        style: { fill: SUNNY.ink3 },
+        style: { fill: MIDNIGHT.ink3 },
       },
       "Track and compare GitHub stars over time",
     ),

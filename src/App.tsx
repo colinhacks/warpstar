@@ -29,13 +29,7 @@ import { formatCompact, formatFull, formatRange } from "./lib/format";
 import { fetchSuggestedRepos, type RepoData, type SuggestedRepo } from "./lib/github";
 import { viewDomain, type ChartOptions } from "./lib/chart";
 import { chartInk, PALETTES, seriesColor as colorIn, THEMES, type Theme } from "./lib/palette";
-import {
-  applyTheme,
-  storedTheme,
-  storeTheme,
-  subscribeSystemTheme,
-  systemTheme,
-} from "./lib/theme";
+import { applyTheme, DEFAULT_THEME, storedTheme, storeTheme } from "./lib/theme";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
 import { ASPECTS, formatView, MAX_REPOS, parseView, type Look, type View } from "./lib/view";
 import { useRepos, type RepoEntry } from "./state/useRepos";
@@ -332,8 +326,7 @@ export function App() {
   const [view, setView] = useState<View>(initial);
   const [copied, flashCopied] = useFlash();
   const [imageFailed, flashImageFailed] = useFlash();
-  const system = useSyncExternalStore(subscribeSystemTheme, systemTheme);
-  const theme = view.theme ?? system;
+  const theme = view.theme ?? DEFAULT_THEME;
   useLayoutEffect(() => applyTheme(theme), [theme]);
   const pickTheme = useCallback((picked: Theme) => {
     storeTheme(picked);
