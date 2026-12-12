@@ -1,10 +1,9 @@
 // What the chart draws along and around its lines, beyond the lines themselves: the stardust a trail
-// leaves, the small stars where a repo reached a round count, and the night sky's panel and its stars.
+// leaves, and the night sky's panel and its stars.
 // Worked out without a DOM from a layout, in the plot's coordinates, and seeded, so the page, the PNG
 // and the link preview draw the same decor. The functions import this, so its relative imports name
 // their `.js` files (see AGENTS.md).
-import type { ChartLayout, Measure, Point, PreparedSeries } from "./chart.js";
-import { formatDay } from "./format.js";
+import type { ChartLayout, Point, PreparedSeries } from "./chart.js";
 import type { Look } from "./view.js";
 
 /** A layout narrower than this is a phone's, and its decor is a step finer. */
@@ -22,27 +21,6 @@ export interface Mote {
   color: string;
   bright: boolean;
   sparkle: boolean;
-}
-
-/** The first day a repo's total reached a round `value`, where its line was then. */
-export interface Milestone {
-  id: string;
-  color: string;
-  value: number;
-  /** The value as the axis writes it: "10K". */
-  label: string;
-  day: number;
-  x: number;
-  y: number;
-  /** How far along its trail, 0 at the trail's start to 1 at its end. */
-  t: number;
-}
-
-export interface MilestoneLabel {
-  text: string;
-  x: number;
-  y: number;
-  anchor: "start" | "middle" | "end";
 }
 
 /**
@@ -71,17 +49,12 @@ export interface Decor {
   look: Look;
   narrow: boolean;
   motes: Mote[];
-  milestones: Milestone[];
-  milestoneLabels: MilestoneLabel[];
   panel: Panel | null;
   skyStars: SkyStar[];
 }
 
 /** How far the night sky's panel runs under the plot. */
 export const PANEL_BELOW = 6;
-
-/** A milestone's label size, in the chart's units. */
-export const MILESTONE_LABEL = 10;
 
 /** A trail's strength `t` of the way along it, from `floor` at its start to 1 at its end. */
 export const trailStrength = (t: number, floor: number) => floor + (1 - floor) * t ** 1.35;
@@ -258,149 +231,6 @@ const dustAlong = (
   return motes;
 };
 
-/** A milestone's value as the axis writes it. */
-const short = (value: number) =>
-  value >= 1e6
-    ? `${+(value / 1e6).toFixed(1)}M`
-    : value >= 1e3
-      ? `${+(value / 1e3).toFixed(1)}K`
-      : String(value);
-
-/**
- * The round counts worth a star: the axis's own values, and one round count under the first of them
- * (10K under a first rule at 50K). The first-ranked win when stars would crowd.
- */
-const roundCounts = (layout: ChartLayout) => {
-  const ticks = layout.yTicks.map((t) => t.value).filter((v) => v > 0);
-  const counts = ticks.map((value) => ({ value, rank: 2 }));
-  const first = ticks[0];
-  if (first !== undefined) {
-    const step = ticks.length >= 2 ? (ticks[1] as number) - first : first;
-    const power = 10 ** Math.floor(Math.log10(step));
-    const lead = Math.round(step / power);
-    const under = lead >= 5 ? power : lead >= 2 ? power / 2 : power / 5;
-    if (under >= 10 && under < first) {
-      counts.unshift({ value: under, rank: 1 });
-    }
-  }
-  return counts;
-};
-
-/** Each repo's milestones in view, thinned so no two stars crowd each other or a line's end. */
-const milestonesOf = (layout: ChartLayout, prepared: PreparedSeries[], narrow: boolean) => {
-  const { x, yOf, x0, x1, innerW, innerH } = layout;
-  const tips = layout.paths.flatMap((p) => (p.tip ? [{ id: p.id, ...p.tip }] : []));
-  const found: Array<Milestone & { rank: number }> = [];
-  for (const s of prepared) {
-    const path = layout.paths.find((p) => p.id === s.id);
-    const points = s.points;
-    if (!path || path.points.length === 0 || points.length === 0) {
-      continue;
-    }
-    const start = (path.points[0] as Point).x;
-    const span = Math.max(1, (path.tip?.x ?? innerW) - start);
-    for (const { value, rank } of roundCounts(layout)) {
-      // A count the history already starts past was reached before it, on no day it can show.
-      if ((points[0] as Point).y >= value) {
-        continue;
-      }
-      const i = points.findIndex((p) => p.y >= value);
-      const p = points[i];
-      if (!p || p.x < x0 || p.x > x1) {
-        continue;
-      }
-      // On the drawn line, where it crosses the value between the day before and the day itself.
-      const before = points[i - 1] as Point;
-      const k = Math.max(0, Math.min(1, (value - before.y) / Math.max(1e-9, p.y - before.y)));
-      const px = x(before.x) + (x(p.x) - x(before.x)) * k;
-      const py = yOf(value);
-      if (px < -1 || px > innerW - 2 || py < 2 || py > innerH - 2) {
-        continue;
-      }
-      const crowdsAnEnd = tips.some(
-        (tip) =>
-          Math.hypot(px - tip.x, py - tip.y) <
-          (tip.id === s.id ? (narrow ? 19 : 22) : narrow ? 15 : 17),
-      );
-      if (crowdsAnEnd) {
-        continue;
-      }
-      found.push({
-        id: s.id,
-        color: s.color,
-        value,
-        label: short(value),
-        day: p.x,
-        x: px,
-        y: py,
-        t: Math.max(0, Math.min(1, (px - start) / span)),
-        rank,
-      });
-    }
-  }
-  found.sort((a, b) => b.rank - a.rank || b.value - a.value);
-  const kept: Milestone[] = [];
-  for (const { rank: _, ...m } of found) {
-    const crowded = kept.some(
-      (k) =>
-        Math.hypot(m.x - k.x, m.y - k.y) < (k.id === m.id ? (narrow ? 24 : 28) : narrow ? 15 : 17),
-    );
-    if (!crowded) {
-      kept.push(m);
-    }
-  }
-  return kept.sort((a, b) => a.x - b.x);
-};
-
-/** Labels for the milestones where there is clear room beside the star, the biggest first; none on a phone. */
-const labelsOf = (
-  milestones: Milestone[],
-  layout: ChartLayout,
-  measure: Measure,
-  narrow: boolean,
-) => {
-  if (narrow) {
-    return [];
-  }
-  const size = MILESTONE_LABEL;
-  const lines = layout.paths.map((p) => p.points);
-  const placed: Array<{ x1: number; x2: number; y1: number; y2: number }> = [];
-  const labels: MilestoneLabel[] = [];
-  const onALine = (box: { x1: number; x2: number; y1: number; y2: number }) =>
-    lines.some((pts) =>
-      pts.some(
-        (p) => p.x >= box.x1 - 4 && p.x <= box.x2 + 4 && p.y >= box.y1 - 4 && p.y <= box.y2 + 4,
-      ),
-    );
-  for (const m of [...milestones].sort((a, b) => b.value - a.value)) {
-    const w = measure(m.label, size);
-    const h = size + 2;
-    // Over the star to its left first, where a rising line leaves room; then under it to the right.
-    const spots = [
-      { x: m.x - 6, y: m.y - 9, anchor: "end" as const, left: m.x - 6 - w },
-      { x: m.x + 7, y: m.y + 10, anchor: "start" as const, left: m.x + 7 },
-      { x: m.x, y: m.y - 11, anchor: "middle" as const, left: m.x - w / 2 },
-      { x: m.x + 8, y: m.y, anchor: "start" as const, left: m.x + 8 },
-    ];
-    for (const spot of spots) {
-      const box = { x1: spot.left, x2: spot.left + w, y1: spot.y - h / 2, y2: spot.y + h / 2 };
-      if (box.x1 < 4 || box.x2 > layout.innerW - 14 || box.y1 < 4 || box.y2 > layout.innerH - 4) {
-        continue;
-      }
-      const overlaps = placed.some(
-        (b) => !(box.x2 + 4 < b.x1 || box.x1 - 4 > b.x2 || box.y2 + 3 < b.y1 || box.y1 - 3 > b.y2),
-      );
-      if (overlaps || onALine(box)) {
-        continue;
-      }
-      placed.push(box);
-      labels.push({ text: m.label, x: spot.x, y: spot.y, anchor: spot.anchor });
-      break;
-    }
-  }
-  return labels;
-};
-
 /** Where the night sky lies over the image, in the image's units: its whole background. */
 export interface Backdrop {
   /** The plot's top left corner, from the image's. */
@@ -488,36 +318,18 @@ export const chartDecor = (
   layout: ChartLayout,
   prepared: PreparedSeries[],
   look: Look,
-  { measure, backdrop = null }: { measure: Measure; backdrop?: Backdrop | null },
+  { backdrop = null }: { backdrop?: Backdrop | null } = {},
 ): Decor => {
   const narrow = layout.innerW < NARROW_BELOW;
   const byId = new Map(prepared.map((s) => [s.id, s]));
   const night = look.sky === "night";
-  const milestones = look.milestones ? milestonesOf(layout, prepared, narrow) : [];
   return {
     look,
     narrow,
     motes: look.stardust
       ? layout.paths.flatMap((p) => dustAlong(p, byId.get(p.id), layout, narrow))
       : [],
-    milestones,
-    milestoneLabels: labelsOf(milestones, layout, measure, narrow),
     panel: night ? panelOf(layout, narrow, backdrop) : null,
     skyStars: night ? starsOf(layout, narrow) : [],
   };
 };
-
-/** The latest milestone any repo had reached by `day`, for the hover to name; null before the first. */
-export const milestoneBy = (milestones: Milestone[], day: number) => {
-  let latest: Milestone | null = null;
-  for (const m of milestones) {
-    if (m.day <= day && (!latest || m.day > latest.day)) {
-      latest = m;
-    }
-  }
-  return latest;
-};
-
-/** "react hit 100K on Jun 3, 2018", or without a name for a chart of one repo. */
-export const milestoneNote = (m: Milestone, name: string | null) =>
-  `${name ? `${name} hit` : "Hit"} ${m.label} on ${formatDay(m.day)}`;

@@ -15,12 +15,10 @@ export interface View {
   stardust: boolean;
   /** What the lines are drawn on: the page, or a night sky. */
   sky: Sky;
-  /** Whether each line marks, with a small star, the day it reached each round count. */
-  milestones: boolean;
 }
 
 /** How the chart is drawn, apart from what it shows. */
-export type Look = Pick<View, "stardust" | "sky" | "milestones">;
+export type Look = Pick<View, "stardust" | "sky">;
 
 export const ASPECTS = ["16:9", "1:1", "4:5"] as const;
 export type Aspect = (typeof ASPECTS)[number];
@@ -35,14 +33,12 @@ export const defaultView: View = {
   aspect: "16:9",
   stardust: true,
   sky: "page",
-  milestones: false,
 };
 
 /** How `view` draws the chart. */
-export const lookOf = ({ stardust, sky, milestones }: View): Look => ({
+export const lookOf = ({ stardust, sky }: View): Look => ({
   stardust,
   sky,
-  milestones,
 });
 export const defaultLook = lookOf(defaultView);
 
@@ -88,7 +84,6 @@ export const parseView = (search: string): View => {
     aspect: aspect ?? "16:9",
     stardust: params.get("stardust") !== "off",
     sky: params.get("sky") === "night" ? "night" : "page",
-    milestones: params.get("milestones") === "on",
   };
 };
 
@@ -117,9 +112,6 @@ export const formatView = (view: View) => {
   }
   if (view.sky === "night") {
     parts.push("sky=night");
-  }
-  if (view.milestones) {
-    parts.push("milestones=on");
   }
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 };

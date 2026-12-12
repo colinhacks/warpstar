@@ -376,8 +376,8 @@ export function App() {
 
   // The chart is drawn in the page's theme, each repo in its slot's color there, or in the night sky's.
   const palette = PALETTES[theme];
-  const { stardust, sky, milestones } = view;
-  const look: Look = useMemo(() => ({ stardust, sky, milestones }), [stardust, sky, milestones]);
+  const { stardust, sky } = view;
+  const look: Look = useMemo(() => ({ stardust, sky }), [stardust, sky]);
   const series: ChartSeries[] = useMemo(
     () =>
       ready.map((e) => ({
@@ -485,17 +485,6 @@ export function App() {
       onChange={(sky) => setView((v) => ({ ...v, sky }))}
     />
   );
-  const milestoneOptions = (
-    <Options
-      label="Milestones"
-      value={view.milestones ? "on" : "off"}
-      options={[
-        ["off", "Off"],
-        ["on", "On"],
-      ]}
-      onChange={(value) => setView((v) => ({ ...v, milestones: value === "on" }))}
-    />
-  );
   // The same labeled rows in the sidebar and, on a phone, under the chart. A phone switches the theme
   // from its header instead.
   const settings = (className: string) => (
@@ -508,7 +497,6 @@ export function App() {
       </Setting>
       <Setting label="Stardust">{stardustOptions}</Setting>
       <Setting label="Sky">{skyOptions}</Setting>
-      <Setting label="Milestones">{milestoneOptions}</Setting>
     </dl>
   );
 

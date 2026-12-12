@@ -253,7 +253,6 @@ export const cardLayout = (
     fontSize: WATERMARK.fontSize,
   };
   const decor = chartDecor(layout, prepared, look, {
-    measure,
     // The night sky is the image's whole background.
     backdrop: {
       x: plotLeft,
@@ -377,11 +376,7 @@ const chartCard = (
   palette: Palette,
   id: string,
 ) => {
-  // A milestone says something only under the page's hover, so the image leaves them out.
-  const card = cardLayout(chart, fonts.chart, pxWidth, pxHeight, place, {
-    ...look,
-    milestones: false,
-  });
+  const card = cardLayout(chart, fonts.chart, pxWidth, pxHeight, place, look);
   return h(
     "svg",
     {

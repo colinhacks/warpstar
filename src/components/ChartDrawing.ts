@@ -6,14 +6,7 @@
 // imports to `.ts` files only (see AGENTS.md).
 import { createElement as h, Fragment, type ReactNode } from "react";
 import type { ChartLayout } from "../lib/chart.js";
-import {
-  MILESTONE_LABEL,
-  PANEL_BELOW,
-  trailFloor,
-  trailStrength,
-  type Decor,
-  type Panel,
-} from "../lib/decor.js";
+import { PANEL_BELOW, trailFloor, trailStrength, type Decor, type Panel } from "../lib/decor.js";
 import { FIGURES_DY, NAME_DY } from "../lib/lettering.js";
 import { mix, type ChartInk } from "../lib/palette.js";
 
@@ -21,9 +14,8 @@ import { mix, type ChartInk } from "../lib/palette.js";
 const STAR_PATH =
   "M32.55,13 Q34.35,10.12 35.52,13.32 L38.77,22.2 Q39.49,24.18 41.53,24.69 L50.71,26.99 Q54.01,27.82 51.33,29.92 L43.88,35.76 Q42.23,37.06 42.37,39.15 L43.02,48.59 Q43.25,51.99 40.43,50.09 L32.57,44.81 Q30.83,43.64 28.88,44.42 L20.1,47.95 Q16.94,49.22 17.88,45.95 L20.47,36.85 Q21.04,34.83 19.7,33.22 L13.63,25.96 Q11.45,23.35 14.84,23.22 L24.3,22.88 Q26.4,22.8 27.52,21.02 Z";
 
-/** The star that ends a line, and a milestone's, in the chart's units. */
+/** The star that ends a line, in the chart's units. */
 export const STAR_R = 7.2;
-export const MILESTONE_R = 4.4;
 
 type Attrs = Record<string, unknown>;
 
@@ -118,8 +110,8 @@ const skyGradient = (id: string, colors: ChartInk) =>
 
 /**
  * The chart's ground, rules, axis, ticks, trails and stars, for an `<svg>` of the layout's size, and
- * what `decor` adds: stardust, milestones, a night sky. `children` draw over it in the plot's
- * coordinates. `xTicks` defaults to all of the layout's.
+ * what `decor` adds: stardust and a night sky. `children` draw over it in the plot's coordinates.
+ * `xTicks` defaults to all of the layout's.
  */
 export function ChartDrawing({
   id,
@@ -173,30 +165,6 @@ export function ChartDrawing({
           fill: color,
           fillOpacity: m.opacity,
         });
-  });
-
-  const milestones = decor.milestones.flatMap((m) => {
-    const color = mix(m.color, ground, Math.max(0.68, trailStrength(m.t, floor)));
-    const key = `${m.id}-${m.value}`;
-    const knockout = {
-      fill: ground,
-      stroke: ground,
-      strokeWidth: glow ? 2.3 : 3,
-      strokeLinejoin: "round",
-    };
-    return [
-      ...(glow
-        ? [
-            star(`${key}-glow`, m.x, m.y, MILESTONE_R * 1.45, {
-              fill: color,
-              opacity: 0.45,
-              filter: `url(#${id_.glow})`,
-            }),
-          ]
-        : []),
-      star(`${key}-ko`, m.x, m.y, MILESTONE_R, knockout),
-      star(key, m.x, m.y, MILESTONE_R, { fill: color }),
-    ];
   });
 
   // On a light ground a star is cut out of the line under it and casts the logo's shadow; on a dark
@@ -393,23 +361,6 @@ export function ChartDrawing({
               strokeWidth: trailWidth,
             }),
           ),
-        ),
-      ),
-      milestones,
-      decor.milestoneLabels.map((l) =>
-        h(
-          "text",
-          {
-            key: `${l.text}-${l.x}`,
-            x: l.x.toFixed(1),
-            y: l.y.toFixed(1),
-            dy: FIGURES_DY,
-            textAnchor: l.anchor,
-            fontSize: MILESTONE_LABEL,
-            fill: night ? night.ink2 : colors.ink3,
-            ...halo(ground, 3),
-          },
-          l.text,
         ),
       ),
       stars,

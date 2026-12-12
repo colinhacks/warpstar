@@ -16,14 +16,14 @@ import {
   prepareSeries,
   type ChartSeries,
 } from "../lib/chart";
-import { chartDecor, milestoneBy, milestoneNote, type Milestone } from "../lib/decor";
+import { chartDecor } from "../lib/decor";
 import { cumulative } from "../lib/history";
 import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
 import { CHART_FONT, FIGURES_DY } from "../lib/lettering";
 import { chartInk, type Palette } from "../lib/palette";
 import type { Aspect, Look } from "../lib/view";
-import { ChartDrawing, halo, letteringInk, MILESTONE_R, star, xLabelY } from "./ChartDrawing";
+import { ChartDrawing, halo, letteringInk, xLabelY } from "./ChartDrawing";
 import { CardDrawing, cardLayout, IMAGE_SIZES, type LegendPlace } from "./ShareCard";
 
 export type { ChartSeries };
@@ -38,7 +38,7 @@ interface StarChartProps {
   legend: LegendPlace;
   /** The downloaded image's shape, which a wide enough page frames the chart in. */
   aspect: Aspect;
-  /** How the chart is drawn: its trails, its sky and its milestones. */
+  /** How the chart is drawn: its trails and its sky. */
   look: Look;
   /** The page's theme's colors, which the chart is drawn in. */
   palette: Palette;
@@ -54,13 +54,6 @@ const textWidth = (text: string, size: number) => {
   }
   canvas.font = `${size}px ${CHART_FONT}`;
   return canvas.measureText(text).width;
-};
-
-/** The milestone note's box: on the page, in the dark theme, and in the night sky. */
-const NOTE = {
-  light: { fill: "#f4f4f6", stroke: "#e2e2e7" },
-  dark: { fill: "#1e1e22", stroke: "#323238" },
-  night: { fill: "#16224a", stroke: "#2b3c6e" },
 };
 
 /**
@@ -144,7 +137,7 @@ function StarChartImpl({
     });
   }, [card, series, align, domain, zoomed, endNames, prepared, box.width, fontsReady]);
   const decor = useMemo(
-    () => card?.decor ?? chartDecor(layout, prepared, look, { measure: textWidth }),
+    () => card?.decor ?? chartDecor(layout, prepared, look),
     [card, layout, prepared, look],
   );
   const colors = useMemo(() => chartInk(palette, look.sky), [palette, look.sky]);
@@ -229,9 +222,8 @@ function StarChartImpl({
       rows,
       px: x(hoverX),
       title,
-      milestone: align === "date" ? milestoneBy(decor.milestones, hoverX) : null,
     };
-  }, [hoverX, prepared, x, align, innerW, decor.milestones]);
+  }, [hoverX, prepared, x, align, innerW]);
 
   // Each value is written beside its dot, on the side of the line with room for it.
   const readout = useMemo(() => {
@@ -305,14 +297,6 @@ function StarChartImpl({
             strokeOpacity={colors.glow ? 0.28 : 0.22}
             strokeWidth={0.8}
           />
-          {hover.milestone && (
-            <MilestoneNote
-              milestone={hover.milestone}
-              name={series.length > 1 ? (names.get(hover.milestone.id) ?? null) : null}
-              box={colors.night && decor.panel ? NOTE.night : colors.glow ? NOTE.dark : NOTE.light}
-              ink={colors.groundInk2}
-            />
-          )}
           {readout &&
             readout.values.map((v) =>
               Math.abs(v.y - v.dot) < 6 ? null : (
@@ -420,48 +404,6 @@ function StarChartImpl({
         </svg>
       )}
     </div>
-  );
-}
-
-/**
- * The latest round count a repo had reached by the hovered day: its star ringed, and a note saying
- * whose and when, in the plot's open top left corner.
- */
-function MilestoneNote({
-  milestone: m,
-  name,
-  box,
-  ink,
-}: {
-  milestone: Milestone;
-  name: string | null;
-  box: { fill: string; stroke: string };
-  ink: string;
-}) {
-  const text = milestoneNote(m, name);
-  const size = 11;
-  const w = textWidth(text, size) + 26;
-  const hgt = size + 11;
-  return (
-    <>
-      <circle
-        cx={m.x}
-        cy={m.y}
-        r={MILESTONE_R + 4}
-        fill="none"
-        stroke={m.color}
-        strokeWidth={1.2}
-        strokeOpacity={0.7}
-      />
-      {star("ring", m.x, m.y, MILESTONE_R + 1, { fill: m.color })}
-      <g transform="translate(6,4)">
-        <rect width={w} height={hgt} rx={6} fill={box.fill} stroke={box.stroke} strokeWidth={0.8} />
-        {star("note", 11, hgt / 2, 4.2, { fill: m.color })}
-        <text x={20} y={hgt / 2} dy={FIGURES_DY} fontSize={size} fill={ink}>
-          {text}
-        </text>
-      </g>
-    </>
   );
 }
 

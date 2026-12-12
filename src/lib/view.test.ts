@@ -18,11 +18,10 @@ describe("view URLs", () => {
       aspect: "4:5" as const,
       stardust: false,
       sky: "night" as const,
-      milestones: true,
     };
     const search = formatView(view);
     expect(search).toBe(
-      "?repos=denoland/deno,vitejs/vite&range=2026-01-01..2026-05-27&legend=right&aspect=4:5&stardust=off&sky=night&milestones=on",
+      "?repos=denoland/deno,vitejs/vite&range=2026-01-01..2026-05-27&legend=right&aspect=4:5&stardust=off&sky=night",
     );
     expect(parseView(search)).toEqual(view);
   });

@@ -40,7 +40,7 @@ it("gives two images on one page ids of their own, so neither draws with the oth
         fonts,
         pxWidth: 1200,
         pxHeight: 1200,
-        look: { stardust: false, sky: "night", milestones: false },
+        look: { stardust: false, sky: "night" },
         palette: DARK,
       }),
     ),
