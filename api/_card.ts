@@ -10,7 +10,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ShareCard, type LegendPlace } from "../src/components/ShareCard.js";
 import type { ChartOptions } from "../src/lib/chart.js";
-import { defaultLook, defaultView, type Look } from "../src/lib/view.js";
+import { defaultLook, type Look } from "../src/lib/view.js";
 
 const font = (file: string) => fileURLToPath(new URL(`./_fonts/${file}`, import.meta.url));
 const FONT_FILES = [
@@ -36,7 +36,7 @@ const measureWith = (font: opentype.Font) => (text: string, size: number) =>
 /** The card's SVG markup, for a view's chart drawn as `look` says or, with none, the generic card. */
 export const cardSvg = (
   chart: ChartOptions | null,
-  legend: LegendPlace = defaultView.legend,
+  legend: LegendPlace | null = null,
   look: Look = defaultLook,
 ) => {
   const { chart: lettering, wordmark } = loadMetrics();
@@ -45,7 +45,7 @@ export const cardSvg = (
 };
 
 /** The card as a PNG. */
-export const renderCard = (chart: ChartOptions | null, legend?: LegendPlace, look?: Look) =>
+export const renderCard = (chart: ChartOptions | null, legend?: LegendPlace | null, look?: Look) =>
   new Resvg(cardSvg(chart, legend, look), {
     font: { loadSystemFonts: false, fontFiles: FONT_FILES, defaultFontFamily: "Fredoka" },
   })

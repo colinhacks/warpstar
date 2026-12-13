@@ -18,7 +18,7 @@ import { chartDecor } from "../lib/decor.js";
 import { legendGrid } from "../lib/legend.js";
 import { CHART_FONT, NAME_DY } from "../lib/lettering.js";
 import { chartInk, PALETTES, SKY_MID, skyColor, SUNNY, type ChartInk } from "../lib/palette.js";
-import { defaultLook, defaultView, type Aspect, type Look, type View } from "../lib/view.js";
+import { defaultLook, placeNames, type Aspect, type Legend, type Look } from "../lib/view.js";
 import { ChartDrawing, star, trailGradient } from "./ChartDrawing.js";
 import { LogoMark } from "./LogoMark.js";
 
@@ -160,7 +160,7 @@ const LOGO_TILE = 58 / 64;
 const Y_TITLE = { text: "GitHub stars", pad: 18, x: 29, fontSize: 10.5 };
 
 /** Where the image names each repo: a legend under the chart or beside it, or at the lines' ends. */
-export type LegendPlace = View["legend"];
+export type LegendPlace = Legend;
 /** Between the plot and a legend at its right. */
 const SIDE_GAP = 20;
 
@@ -435,18 +435,19 @@ export function ShareCard({
   fonts,
   pxWidth = CARD_WIDTH,
   pxHeight = CARD_HEIGHT,
-  legend = defaultView.legend,
+  legend = null,
   look = defaultLook,
 }: {
   chart: ChartOptions | null;
   fonts: CardFonts;
   pxWidth?: number;
   pxHeight?: number;
-  legend?: LegendPlace;
+  /** Where the names go; null for an image's default. */
+  legend?: LegendPlace | null;
   look?: Look;
 }) {
   const id = useId();
   return chart && chart.series.length > 0
-    ? chartCard(chart, fonts, pxWidth, pxHeight, legend, look, id)
+    ? chartCard(chart, fonts, pxWidth, pxHeight, placeNames(legend, true), look, id)
     : genericCard(fonts, id);
 }

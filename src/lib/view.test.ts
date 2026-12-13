@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultView, formatView, parseView } from "./view";
+import { defaultView, formatView, parseView, placeNames } from "./view";
 
 describe("view URLs", () => {
   it("leaves the defaults out, and drops a zoom range when there are no repos", () => {
@@ -25,6 +25,17 @@ describe("view URLs", () => {
       "?repos=denoland/deno,vitejs/vite&range=2026-01-01..2026-05-27&legend=right&aspect=4:5&stardust=off&theme=dusk",
     );
     expect(parseView(search)).toEqual(view);
+  });
+
+  it("names the repos at the lines' ends by default, and under a phone's chart", () => {
+    expect(parseView("?repos=a/b").legend).toBeNull();
+    expect(placeNames(null, true)).toBe("ends");
+    expect(placeNames(null, false)).toBe("bottom");
+    expect(placeNames("ends", false)).toBe("ends");
+    expect(placeNames("right", true)).toBe("right");
+    // Names picked for the lines' ends travel in the link, to a phone too.
+    expect(formatView({ ...defaultView, legend: "ends" })).toBe("?legend=ends");
+    expect(parseView("?legend=ends").legend).toBe("ends");
   });
 
   it("reads an old link's night sky as Dusk", () => {

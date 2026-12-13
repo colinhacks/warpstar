@@ -31,7 +31,15 @@ import { viewDomain, type ChartOptions } from "./lib/chart";
 import { chartInk, PALETTES, seriesColor as colorIn, THEMES, type Theme } from "./lib/palette";
 import { applyTheme, DEFAULT_THEME, storedTheme, storeTheme } from "./lib/theme";
 import { getSession, getToken, signOut, subscribe } from "./lib/session";
-import { ASPECTS, formatView, MAX_REPOS, parseView, type Look, type View } from "./lib/view";
+import {
+  ASPECTS,
+  formatView,
+  MAX_REPOS,
+  parseView,
+  placeNames,
+  type Look,
+  type View,
+} from "./lib/view";
 import { useRepos, type RepoEntry } from "./state/useRepos";
 
 const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
@@ -42,7 +50,7 @@ const EXAMPLES: Array<{ fullName: string; stars: number | null }> = [
 
 type Ready = Extract<RepoEntry, { status: "ready" }>;
 
-/** Where the repos' names go, as the settings offer it, default first. */
+/** Where the repos' names go, as the settings offer it. */
 const LEGENDS: Array<[LegendPlace, string]> = [
   ["ends", "On lines"],
   ["bottom", "Below"],
@@ -333,6 +341,11 @@ export function App() {
     setView((v) => ({ ...v, theme: picked }));
   }, []);
 
+  // Whether the chart is the image's frame, as the chart measures it: a phone's isn't, so by default
+  // it names the repos under the chart, as the Names setting there shows and the PNG takes.
+  const [framed, setFramed] = useState(true);
+  const names = placeNames(view.legend, framed);
+
   const { entries, add, remove, retry, clear } = useRepos(initial.repos, { getToken });
 
   useEffect(() => {
@@ -445,7 +458,7 @@ export function App() {
       imageChart,
       `${fileStem(data)}.png`,
       IMAGE_SIZES[view.aspect],
-      view.legend,
+      names,
       look,
     ).catch(flashImageFailed);
   };
@@ -464,9 +477,12 @@ export function App() {
   const legendOptions = (
     <Options
       label="Names"
-      value={view.legend}
+      value={names}
       options={LEGENDS}
-      onChange={(legend) => setView((v) => ({ ...v, legend }))}
+      // Picking this screen's default leaves the link without one, for each screen to place its own.
+      onChange={(legend) =>
+        setView((v) => ({ ...v, legend: legend === placeNames(null, framed) ? null : legend }))
+      }
     />
   );
   const aspectOptions = (
@@ -613,6 +629,7 @@ export function App() {
                   look={look}
                   onZoom={onZoom}
                   onReset={onReset}
+                  onFramed={setFramed}
                 />
               ) : loading ? (
                 <ChartLoader />

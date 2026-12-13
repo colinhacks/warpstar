@@ -22,7 +22,7 @@ import { formatDay, formatFull } from "../lib/format";
 import { shortNames, spreadLabels } from "../lib/labels";
 import { CHART_FONT, FIGURES_DY } from "../lib/lettering";
 import { chartInk, PALETTES } from "../lib/palette";
-import type { Aspect, Look } from "../lib/view";
+import { placeNames, type Aspect, type Look } from "../lib/view";
 import { ChartDrawing, groundAt, halo, xLabelY, type SkySpan } from "./ChartDrawing";
 import { CardDrawing, cardLayout, IMAGE_SIZES, type LegendPlace } from "./ShareCard";
 
@@ -34,14 +34,19 @@ interface StarChartProps {
   /** Inclusive x range, in UTC days or days since each first star. */
   domain: [number, number];
   zoomed: boolean;
-  /** Where the repos' names go, in the frame; on a phone, only whether they go at the lines' ends. */
-  legend: LegendPlace;
+  /**
+   * Where the repos' names go (null for the default), in the frame; on a phone, only whether they go
+   * at the lines' ends.
+   */
+  legend: LegendPlace | null;
   /** The downloaded image's shape, which a wide enough page frames the chart in. */
   aspect: Aspect;
   /** How the chart is drawn: its trails and its theme. */
   look: Look;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
+  /** Told whether the chart is framed once it's measured, and again whenever that changes. */
+  onFramed: (framed: boolean) => void;
 }
 
 let canvas: CanvasRenderingContext2D | null = null;
@@ -90,8 +95,8 @@ function StarChartImpl({
   look,
   onZoom,
   onReset,
+  onFramed,
 }: StarChartProps) {
-  const endNames = legend === "ends";
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [pageSky, setPageSky] = useState<SkySpan | null>(null);
@@ -100,6 +105,8 @@ function StarChartImpl({
   const [fontsReady, setFontsReady] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [brush, setBrush] = useState<{ from: number; to: number } | null>(null);
+  const place = placeNames(legend, box.framed);
+  const endNames = place === "ends";
 
   // Measured before the first paint, so the chart never shows a frame without its drawing.
   useLayoutEffect(() => {
@@ -119,6 +126,11 @@ function StarChartImpl({
     void document.fonts.load(`12px ${CHART_FONT}`).then(() => setFontsReady(true));
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    if (box.width > 0) {
+      onFramed(box.framed);
+    }
+  }, [box, onFramed]);
 
   const prepared = useMemo(() => prepareSeries(series, align), [series, align]);
   const names = useMemo(() => {
@@ -132,8 +144,8 @@ function StarChartImpl({
       return null;
     }
     const { width, height } = IMAGE_SIZES[aspect];
-    return cardLayout({ series, align, domain, zoomed }, textWidth, width, height, legend, look);
-  }, [box.framed, aspect, series, align, domain, zoomed, legend, look, fontsReady]);
+    return cardLayout({ series, align, domain, zoomed }, textWidth, width, height, place, look);
+  }, [box.framed, aspect, series, align, domain, zoomed, place, look, fontsReady]);
   const layout = useMemo(() => {
     if (card) {
       return card.layout;

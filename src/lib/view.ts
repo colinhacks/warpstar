@@ -1,14 +1,18 @@
 import { DAY_MS, parseRepoInput } from "./github.js";
 import { THEMES, type Theme } from "./palette.js";
 
+/** Where each repo's name goes: at its line's end, or in a legend under the chart or beside it. */
+export type Legend = "ends" | "bottom" | "right";
+const LEGENDS: Legend[] = ["ends", "bottom", "right"];
+
 export interface View {
   repos: string[];
   /** "age" lines every repo up at its first star. */
   align: "date" | "age";
   /** A dragged zoom, in UTC days (by date) or days since the first star (by age). */
   range: { from: number; to: number } | null;
-  /** Where each repo's name goes: at the lines' ends, or a legend under the chart or beside it. */
-  legend: "bottom" | "right" | "ends";
+  /** Where each repo's name goes; null for the default, which `placeNames` gives. */
+  legend: Legend | null;
   /** The downloaded image's shape, which the page's chart is framed in. The link preview keeps its own. */
   aspect: Aspect;
   /** Whether each repo's trail sheds stardust, or is a plain line. */
@@ -19,6 +23,13 @@ export interface View {
    */
   theme: Theme | null;
 }
+
+/**
+ * Where a chart names its repos: where `legend` says, or by default at the lines' ends in an image
+ * and the page's frame, and under a phone's chart, which names at the ends would narrow.
+ */
+export const placeNames = (legend: Legend | null, framed: boolean): Legend =>
+  legend ?? (framed ? "ends" : "bottom");
 
 /** How the chart is drawn, apart from what it shows. */
 export type Look = Pick<View, "stardust"> & { theme: Theme };
@@ -32,7 +43,7 @@ export const defaultView: View = {
   repos: [],
   align: "date",
   range: null,
-  legend: "ends",
+  legend: null,
   aspect: "16:9",
   stardust: true,
   theme: null,
@@ -77,7 +88,6 @@ export const parseView = (search: string): View => {
     }
   }
   const align = params.get("align") === "age" ? "age" : "date";
-  const legend = params.get("legend");
   const aspect = ASPECTS.find((a) => a === params.get("aspect"));
   // A link from before the themes said `sky=night`.
   const theme =
@@ -87,7 +97,7 @@ export const parseView = (search: string): View => {
     repos,
     align,
     range: parseRange(params.get("range"), align),
-    legend: legend === "bottom" || legend === "right" ? legend : "ends",
+    legend: LEGENDS.find((l) => l === params.get("legend")) ?? null,
     aspect: aspect ?? "16:9",
     stardust: params.get("stardust") !== "off",
     theme,
@@ -108,7 +118,7 @@ export const formatView = (view: View) => {
     const format = view.align === "date" ? isoDay : String;
     parts.push(`range=${format(view.range.from)}..${format(view.range.to)}`);
   }
-  if (view.legend !== "ends") {
+  if (view.legend) {
     parts.push(`legend=${view.legend}`);
   }
   if (view.aspect !== "16:9") {
