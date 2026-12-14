@@ -12,6 +12,7 @@ import {
 import {
   Account,
   AddRepo,
+  GitHubCredit,
   Options,
   RepoList,
   Setting,
@@ -92,13 +93,14 @@ function TopBar({ className }: { className?: string }) {
 }
 
 /**
- * Variadic's credit, centered at the foot of the page. `className` moves it into the page's bottom
- * corner where the window is wide enough.
+ * Variadic's credit and the GitHub repo link, centered at the foot of the page. `className` moves
+ * them into the page's bottom corners where the window is wide enough.
  */
 function Credit({ className }: { className?: string }) {
   return (
     <footer className={cx("flex flex-col items-center gap-1.5 text-center", className)}>
       <VariadicCredit />
+      <GitHubCredit />
     </footer>
   );
 }

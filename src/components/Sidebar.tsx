@@ -662,3 +662,22 @@ export function VariadicCredit({ className }: { className?: string }) {
     </a>
   );
 }
+
+/** Link to the Warpstar repository on GitHub, paired with Variadic's credit in the page footer. */
+export function GitHubCredit({ className }: { className?: string }) {
+  return (
+    <a
+      href="https://github.com/colinhacks/warpstar"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cx(
+        "inline-flex items-center gap-1.5 text-xs leading-[17px] text-ink-2 hover:text-ink dark:text-ink-3",
+        className,
+      )}
+    >
+      {/* Seated on the lowercase band, measured with the optical-spacing skill. */}
+      <GitHubMark className="size-3.5 shrink-0 translate-y-[1.1px]" />
+      colinhacks/warpstar
+    </a>
+  );
+}
