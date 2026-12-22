@@ -17,7 +17,13 @@ const HISTORY = new Set([
   "database-not-at-migrations",
 ]);
 
-type Result = { ok: boolean; problems?: { code: string }[]; log: string[] };
+type Result = {
+  ok: boolean;
+  problems?: { code: string }[];
+  /** The migrations a database ran after the last one the files list. */
+  result?: { ahead?: string[] };
+  log: string[];
+};
 
 const url = databaseUrl();
 if (!url) {
@@ -26,10 +32,10 @@ if (!url) {
 }
 
 // The URL goes to Reylo through .reylo.yaml's direct_url, never on a command line.
-const reylo = (command: "deploy" | "status"): Result => {
+const deploy = (): Result => {
   let stdout: string;
   try {
-    stdout = execFileSync("node_modules/.bin/reylo", ["migrate", command, "--json"], {
+    stdout = execFileSync("node_modules/.bin/reylo", ["migrate", "deploy", "--json"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "inherit"],
       env: { ...process.env, REYLO_DIRECT_URL: url },
@@ -37,16 +43,14 @@ const reylo = (command: "deploy" | "status"): Result => {
   } catch (error) {
     stdout = (error as { stdout?: string }).stdout ?? "";
   }
+  let result: Result;
   try {
-    return JSON.parse(stdout) as Result;
+    result = JSON.parse(stdout) as Result;
   } catch {
     // Reylo stopped before it could report, and said why on stderr.
     console.log(stdout);
     process.exit(1);
   }
-};
-const deploy = () => {
-  const result = reylo("deploy");
   console.log(result.log.join("\n"));
   return result;
 };
@@ -61,22 +65,20 @@ if (branch) {
   await db.end();
 }
 let result = deploy();
-if (!result.ok && branch && result.problems?.every((problem) => HISTORY.has(problem.code))) {
-  // Deploy names a migration the branch ran and its file has changed since, without saying the lock
-  // no longer matches that file either; status checks the files alone.
-  const status = reylo("status");
-  if (status.problems?.length) {
-    console.log(status.log.join("\n"));
-  } else {
-    // The box's own database acts on a database's branches; the credential opens it too.
-    const box = new URL(process.env.DATABASE_URL!);
-    const database = decodeURIComponent(box.pathname.slice(1));
-    box.pathname = "/kyberbase";
-    const db = new Postgres(box.toString(), { max: 1 });
-    await db.query("select kyberbase.reset($1, $2)", [database, branch]);
-    await db.end();
-    console.log(`migrate: reset ${branch} to a fresh copy of main`);
-    result = deploy();
-  }
+// Deploy runs nothing and succeeds on a database that is only ahead of the files, which is right for
+// production after a rollback. A preview's branch got there by running a migration since deleted.
+const stale = result.ok
+  ? (result.result?.ahead?.length ?? 0) > 0
+  : result.problems?.every((problem) => HISTORY.has(problem.code));
+if (branch && stale) {
+  // The box's own database acts on a database's branches; the credential opens it too.
+  const box = new URL(process.env.DATABASE_URL!);
+  const database = decodeURIComponent(box.pathname.slice(1));
+  box.pathname = "/kyberbase";
+  const db = new Postgres(box.toString(), { max: 1 });
+  await db.query("select kyberbase.reset($1, $2)", [database, branch]);
+  await db.end();
+  console.log(`migrate: reset ${branch} to a fresh copy of main`);
+  result = deploy();
 }
 process.exit(result.ok ? 0 : 1);
