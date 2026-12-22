@@ -1,5 +1,4 @@
-# The database Reylo reads: the local development database, or the one scripts/migrate.ts names in
-# REYLO_DIRECT_URL (a deployment's, in Vercel's build).
-direct_url: ${REYLO_DIRECT_URL:-postgres://postgres@127.0.0.1:54329/kirby}
-# Where shadow databases are made: the box's credential opens only its own database.
-shadow_url: ${KIRBY_SHADOW_URL:-postgres://postgres@127.0.0.1:54329/postgres}
+# The database Reylo reads, which holds its shadow databases too: the development branch of the box
+# (AGENTS.md), or the one scripts/migrate.ts names (a deployment's, in Vercel's build). Unset, Reylo
+# stops; it never falls back to DATABASE_URL.
+direct_url: ${REYLO_DIRECT_URL}
